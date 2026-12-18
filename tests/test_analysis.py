@@ -88,6 +88,17 @@ class AnalysisTests(unittest.TestCase):
         self.assertIn("not a probability", result["disclaimer"])
         self.assertIn("disclaimer", result)
 
+
+    def test_analysis_rejects_non_list_input(self):
+        result = analyze(None)
+        self.assertEqual(result["status"], "invalid_data")
+        self.assertEqual(result["signal"], "WAIT")
+
+    def test_analysis_rejects_string_input(self):
+        result = analyze("not candle rows")
+        self.assertEqual(result["status"], "invalid_data")
+        self.assertEqual(result["score"], 0)
+
     def test_insufficient_data_waits(self):
         result = analyze(sample_rows(30))
         self.assertEqual(result["signal"], "WAIT")
