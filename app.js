@@ -49,6 +49,7 @@
     if (refreshInProgress) return;
     if (!apiBase) { showOffline('API تنظیم نشده'); return; }
     refreshInProgress = true;
+    const requestStartedAt = performance.now();
     setRefreshState(true);
     $('connectionDetail').textContent = 'در حال اتصال…';
     try {
@@ -70,6 +71,7 @@
       $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
       $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
       $('dashboardUpdate').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      $('apiLatency').textContent = Math.round(performance.now() - requestStartedAt);
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
       const spread = Number(latest.ask) - Number(latest.bid);
       $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
