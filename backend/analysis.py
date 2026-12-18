@@ -14,7 +14,12 @@ def ema(values, period):
         return None
     values = [float(value) for value in values]
     alpha = 2.0 / (period + 1.0)
-    result = sum(values[:period]) / period
+    try:
+        result = sum(values[:period]) / period
+    except OverflowError:
+        return None
+    if not isfinite(result):
+        return None
     for value in values[period:]:
         result = alpha * value + (1.0 - alpha) * result
         if not isfinite(result):
@@ -38,8 +43,13 @@ def rsi(values, period=14):
         delta = values[i] - values[i - 1]
         gains.append(max(delta, 0.0))
         losses.append(max(-delta, 0.0))
-    avg_gain = sum(gains[:period]) / period
-    avg_loss = sum(losses[:period]) / period
+    try:
+        avg_gain = sum(gains[:period]) / period
+        avg_loss = sum(losses[:period]) / period
+    except OverflowError:
+        return None
+    if not isfinite(avg_gain) or not isfinite(avg_loss):
+        return None
     for gain, loss in zip(gains[period:], losses[period:]):
         avg_gain = (avg_gain * (period - 1) + gain) / period
         avg_loss = (avg_loss * (period - 1) + loss) / period
@@ -70,7 +80,10 @@ def atr(rows, period=14):
             abs(cur["high"] - prev["close"]),
             abs(cur["low"] - prev["close"]),
         ))
-    result = sum(trs[-period:]) / period
+    try:
+        result = sum(trs[-period:]) / period
+    except OverflowError:
+        return None
     return result if isfinite(result) else None
 
 
