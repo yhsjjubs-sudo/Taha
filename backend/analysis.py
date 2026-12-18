@@ -142,7 +142,11 @@ def analyze(rows):
     r = rsi(closes, 14)
     volatility = atr(rows, 14)
     latest_close = closes[-1]
-    volatility_percent = (volatility / latest_close * 100.0) if volatility is not None and latest_close > 0 else None
+    volatility_percent = None
+    if volatility is not None and latest_close > 0:
+        candidate_percent = volatility / latest_close * 100.0
+        if isfinite(candidate_percent):
+            volatility_percent = candidate_percent
 
     score = 0
     reasons = []
