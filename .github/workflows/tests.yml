@@ -16,7 +16,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend\requirements.txt
       - name: Check backend syntax
-        run: python -m py_compile backend\main.py backend\analysis.py
+        run: python -m py_compile backend\main.py backend\analysis.py backend\diagnostics.py
       - name: Run analysis unit tests
         run: python -m unittest discover -s tests -v
