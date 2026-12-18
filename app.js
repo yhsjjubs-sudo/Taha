@@ -55,7 +55,7 @@
     $('ask').textContent = 'Ask: —';
     $('signal').textContent = 'WAIT · بدون داده';
     $('signalNote').textContent = 'برای جلوگیری از نمایش قیمت ساختگی، داده‌ای نشان داده نمی‌شود.';
-    $('rsi').textContent = $('ema20').textContent = $('ema50').textContent = $('atr').textContent = '—';
+    $('rsi').textContent = $('ema20').textContent = $('ema50').textContent = $('atr').textContent = $('multiSignal').textContent = '—';
     candles = [];
     draw();
     message('اتصال API برقرار نیست. آدرس API را تنظیم و دوباره تلاش کنید.');
@@ -76,11 +76,12 @@
     setRefreshState(true);
     $('connectionDetail').textContent = 'در حال اتصال…';
     try {
-      const [health, latest, candleData, analysis] = await Promise.all([
+      const [health, latest, candleData, analysis, multiAnalysis] = await Promise.all([
         getJson('/health'),
         getJson('/latest?symbol=XAUUSD'),
         getJson('/candles?symbol=XAUUSD&timeframe=' + timeframe + '&count=120'),
-        getJson('/analysis?symbol=XAUUSD&timeframe=' + timeframe + '&count=300')
+        getJson('/analysis?symbol=XAUUSD&timeframe=' + timeframe + '&count=300'),
+        getJson('/multi-analysis?symbol=XAUUSD&count=300')
       ]);
       if (!health.connected) throw new Error('ترمینال MT5 وصل نیست');
       $('connection').textContent = 'وصل';
@@ -107,6 +108,18 @@
       $('signal').textContent = signalMap[analysis.signal] || 'WAIT';
       $('signal').style.color = analysis.signal === 'BUY_BIAS' ? 'var(--green)' : analysis.signal === 'SELL_BIAS' ? 'var(--red)' : 'var(--muted)';
       $('signalNote').textContent = (analysis.reasons || []).join(' | ') || analysis.disclaimer || 'تحلیل در دسترس نیست.';
+      const combined = multiAnalysis.combined || {};
+      const multiMap = {
+        aligned_bullish: 'هم‌جهت صعودی',
+        aligned_bearish: 'هم‌جهت نزولی',
+        conflict: 'تعارض؛ انتظار',
+        higher_timeframe_conflict: 'تعارض M15/H1',
+        higher_timeframes_bullish: 'تمایل بالاتر صعودی؛ بدون تأیید M5',
+        higher_timeframes_bearish: 'تمایل بالاتر نزولی؛ بدون تأیید M5',
+        mixed: 'ترکیبی؛ انتظار',
+        unavailable: 'داده ناکافی'
+      };
+      $('multiSignal').textContent = multiMap[combined.alignment] || 'نامشخص';
       const indicators = analysis.indicators || {};
       $('rsi').textContent = safeNumber(indicators.rsi14, 1);
       $('ema20').textContent = safeNumber(indicators.ema20);
