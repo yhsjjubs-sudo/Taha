@@ -77,9 +77,11 @@ def analyze(rows):
     e20, e50 = ema(closes, 20), ema(closes, 50)
     r = rsi(closes, 14)
     volatility = atr(rows, 14)
+    latest_close = closes[-1]
+    volatility_percent = (volatility / latest_close * 100.0) if volatility is not None and latest_close > 0 else None
+
     score = 0
     reasons = []
-
     if e20 is not None and e50 is not None:
         if e20 > e50:
             score += 1
@@ -124,11 +126,13 @@ def analyze(rows):
             "ema50": round(e50, 5) if e50 is not None else None,
             "rsi14": round(r, 2) if r is not None else None,
             "atr14": round(volatility, 5) if volatility is not None else None,
+            "atr_percent_of_price": round(volatility_percent, 4) if volatility_percent is not None else None,
         },
         "reasons": reasons,
         "candle_time": recent.get("time"),
         "disclaimer": (
-            "Rule-based informational bias only; not a validated trading system. "
+            "Rule-based informational bias only; ATR percentage is descriptive volatility context, "
+            "not a stop-loss or position-size recommendation. Not a validated trading system. "
             "No orders are placed."
         ),
     }
