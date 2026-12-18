@@ -10,6 +10,7 @@ def ema(values, period):
             return None
     except (TypeError, ValueError):
         return None
+    values = [float(value) for value in values]
     alpha = 2.0 / (period + 1.0)
     result = sum(values[:period]) / period
     for value in values[period:]:
@@ -25,6 +26,7 @@ def rsi(values, period=14):
             return None
     except (TypeError, ValueError):
         return None
+    values = [float(value) for value in values]
     gains, losses = [], []
     for i in range(1, len(values)):
         delta = values[i] - values[i - 1]
