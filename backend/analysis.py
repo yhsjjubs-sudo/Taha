@@ -208,3 +208,70 @@ def analyze(rows):
             "Not a validated trading system. No orders are placed."
         ),
     }
+
+
+
+def combine_timeframes(analyses):
+    """Combine M5/M15/H1 informational biases; never treat agreement as probability."""
+    required = ("M5", "M15", "H1")
+    if not isinstance(analyses, dict) or any(
+        key not in analyses or not isinstance(analyses[key], dict)
+        or analyses[key].get("status") != "ok"
+        for key in required
+    ):
+        return {
+            "status": "incomplete_data",
+            "signal": "WAIT",
+            "alignment": "unavailable",
+            "reason": "Valid analysis is required for M5, M15, and H1.",
+        }
+
+    signals = {key: analyses[key].get("signal") for key in required}
+    allowed = {"BUY_BIAS", "SELL_BIAS", "WAIT"}
+    if any(value not in allowed for value in signals.values()):
+        return {
+            "status": "invalid_data",
+            "signal": "WAIT",
+            "alignment": "unavailable",
+            "reason": "One or more timeframe signals are invalid.",
+        }
+
+    higher = (signals["M15"], signals["H1"])
+    if higher == ("BUY_BIAS", "BUY_BIAS"):
+        if signals["M5"] == "BUY_BIAS":
+            alignment, signal = "aligned_bullish", "BUY_BIAS"
+            reason = "All three timeframes show bullish bias."
+        elif signals["M5"] == "SELL_BIAS":
+            alignment, signal = "conflict", "WAIT"
+            reason = "M5 conflicts with bullish M15 and H1 biases."
+        else:
+            alignment, signal = "higher_timeframes_bullish", "WAIT"
+            reason = "Higher timeframes are bullish; M5 has no confirmation."
+    elif higher == ("SELL_BIAS", "SELL_BIAS"):
+        if signals["M5"] == "SELL_BIAS":
+            alignment, signal = "aligned_bearish", "SELL_BIAS"
+            reason = "All three timeframes show bearish bias."
+        elif signals["M5"] == "BUY_BIAS":
+            alignment, signal = "conflict", "WAIT"
+            reason = "M5 conflicts with bearish M15 and H1 biases."
+        else:
+            alignment, signal = "higher_timeframes_bearish", "WAIT"
+            reason = "Higher timeframes are bearish; M5 has no confirmation."
+    elif "BUY_BIAS" in higher and "SELL_BIAS" in higher:
+        alignment, signal = "higher_timeframe_conflict", "WAIT"
+        reason = "M15 and H1 disagree."
+    else:
+        alignment, signal = "mixed", "WAIT"
+        reason = "Higher-timeframe agreement is insufficient."
+
+    return {
+        "status": "ok",
+        "signal": signal,
+        "alignment": alignment,
+        "timeframe_signals": signals,
+        "reason": reason,
+        "disclaimer": (
+            "Informational multi-timeframe agreement only; not a probability, "
+            "validated entry, or trading recommendation. No orders are placed."
+        ),
+    }
