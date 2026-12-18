@@ -1,16 +1,15 @@
 """ARVAN AI MT5 read-only bridge. No trade/order endpoints are implemented."""
 from datetime import datetime, timezone
 import os
+import time
 
 import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from backend.analysis import analyze
 
-app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.1")
+app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.2")
 
-# Configure allowed web origins through ARVAN_ALLOWED_ORIGINS (comma-separated).
-# Keep the bridge bound to localhost unless a secure, authenticated deployment is configured.
 origins = [
     x.strip()
     for x in os.getenv(
@@ -27,38 +26,40 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-TIMEFRAMES = {
-    "M5": mt5.TIMEFRAME_M5,
-    "M15": mt5.TIMEFRAME_M15,
-    "H1": mt5.TIMEFRAME_H1,
-}
+TIMEFRAMES = {"M5": mt5.TIMEFRAME_M5, "M15": mt5.TIMEFRAME_M15, "H1": mt5.TIMEFRAME_H1}
 
 
 def connect_terminal():
     if not mt5.initialize():
-        raise HTTPException(
-            status_code=503,
-            detail=f"MT5 initialize failed: {mt5.last_error()}",
-        )
+        raise HTTPException(status_code=503, detail=f"MT5 initialize failed: {mt5.last_error()}")
+
+
+def response_meta():
+    return {"server_time": datetime.now(timezone.utc).isoformat(), "orders_enabled": False}
+
+
+def tick_age_seconds(tick_time):
+    """Age of tick against UTC wall clock; negative values are clamped to zero."""
+    return max(0.0, time.time() - float(tick_time))
 
 
 @app.get("/")
 def root():
-    return {"name": "ARVAN AI MT5 Bridge", "mode": "read-only", "orders_enabled": False}
+    return {"name": "ARVAN AI MT5 Bridge", "mode": "read-only", **response_meta()}
 
 
 @app.get("/health")
 def health():
     ok = mt5.initialize()
     if not ok:
-        return {"connected": False, "error": str(mt5.last_error()), "orders_enabled": False}
+        return {"connected": False, "error": str(mt5.last_error()), **response_meta()}
     info = mt5.terminal_info()
     account = mt5.account_info()
     result = {
         "connected": info is not None and bool(info.connected),
         "terminal": info.name if info else None,
         "account_logged_in": account is not None,
-        "orders_enabled": False,
+        **response_meta(),
     }
     mt5.shutdown()
     return result
@@ -82,6 +83,7 @@ def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
         "bid": float(info.bid),
         "ask": float(info.ask),
         "trade_allowed": bool(info.trade_mode),
+        **response_meta(),
     }
     mt5.shutdown()
     return result
@@ -105,21 +107,17 @@ def candles(
         error = mt5.last_error()
         mt5.shutdown()
         raise HTTPException(status_code=503, detail=f"No candle data: {error}")
-    # MT5 returns a NumPy structured array; avoid boolean coercion of arrays.
     items = []
     for row in rates:
         timestamp = datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat()
         items.append({
             "time": timestamp,
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-            "tick_volume": int(row["tick_volume"]),
-            "spread": int(row["spread"]),
+            "open": float(row["open"]), "high": float(row["high"]),
+            "low": float(row["low"]), "close": float(row["close"]),
+            "tick_volume": int(row["tick_volume"]), "spread": int(row["spread"]),
         })
     mt5.shutdown()
-    return {"symbol": symbol, "timeframe": timeframe, "count": len(items), "candles": items}
+    return {"symbol": symbol, "timeframe": timeframe, "count": len(items), "candles": items, **response_meta()}
 
 
 @app.get("/analysis")
@@ -141,17 +139,13 @@ def analysis(
         error = mt5.last_error()
         mt5.shutdown()
         raise HTTPException(status_code=503, detail=f"No candle data: {error}")
-    rows = []
-    for row in rates:
-        rows.append({
-            "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-        })
+    rows = [{
+        "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
+        "open": float(row["open"]), "high": float(row["high"]),
+        "low": float(row["low"]), "close": float(row["close"]),
+    } for row in rates]
     mt5.shutdown()
-    return {"symbol": symbol, "timeframe": timeframe, **analyze(rows)}
+    return {"symbol": symbol, "timeframe": timeframe, **analyze(rows), **response_meta()}
 
 
 @app.get("/latest")
@@ -164,11 +158,13 @@ def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
     if tick is None:
         mt5.shutdown()
         raise HTTPException(status_code=503, detail="No tick data")
+    timestamp = datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat()
     result = {
         "symbol": symbol,
-        "time": datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat(),
-        "bid": float(tick.bid),
-        "ask": float(tick.ask),
+        "time": timestamp,
+        "bid": float(tick.bid), "ask": float(tick.ask),
+        "tick_age_seconds": round(tick_age_seconds(tick.time), 2),
+        **response_meta(),
     }
     mt5.shutdown()
     return result
