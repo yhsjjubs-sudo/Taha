@@ -29,6 +29,13 @@ class AnalysisTests(unittest.TestCase):
     def test_ema_rejects_non_positive_period(self):
         self.assertIsNone(ema([1, 2, 3], 0))
 
+
+    def test_ema_accepts_numeric_strings(self):
+        self.assertAlmostEqual(ema(["1", "2", "3"], 2), 2.6666666667)
+
+    def test_rsi_accepts_numeric_strings(self):
+        self.assertEqual(rsi(["1", "2", "3"], 1), 100.0)
+
     def test_rsi_is_bounded(self):
         value = rsi([float(i) for i in range(40)])
         self.assertGreaterEqual(value, 0)
