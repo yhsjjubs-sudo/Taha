@@ -13,6 +13,12 @@
   const ctx = canvas.getContext('2d');
 
   function message(text) { $('chartMessage').textContent = text; }
+  function setRefreshState(active) {
+    const button = $('refreshBtn');
+    button.disabled = active;
+    button.textContent = active ? 'در حال دریافت…' : 'به‌روزرسانی';
+    button.style.opacity = active ? '.65' : '1';
+  }
   function showOffline(reason) {
     $('connection').textContent = 'قطع';
     $('connection').style.color = 'var(--red)';
@@ -42,6 +48,7 @@
     if (refreshInProgress) return;
     if (!apiBase) { showOffline('API تنظیم نشده'); return; }
     refreshInProgress = true;
+    setRefreshState(true);
     $('connectionDetail').textContent = 'در حال اتصال…';
     try {
       const [health, latest, candleData, analysis] = await Promise.all([
@@ -83,6 +90,7 @@
       showOffline(error.message || 'خطای اتصال');
     } finally {
       refreshInProgress = false;
+      setRefreshState(false);
     }
   }
 
