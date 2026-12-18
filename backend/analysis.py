@@ -5,6 +5,11 @@ from math import isfinite
 def ema(values, period):
     if period <= 0 or len(values) < period:
         return None
+    try:
+        if not all(isfinite(float(value)) for value in values):
+            return None
+    except (TypeError, ValueError):
+        return None
     alpha = 2.0 / (period + 1.0)
     result = sum(values[:period]) / period
     for value in values[period:]:
@@ -14,6 +19,11 @@ def ema(values, period):
 
 def rsi(values, period=14):
     if period <= 0 or len(values) <= period:
+        return None
+    try:
+        if not all(isfinite(float(value)) for value in values):
+            return None
+    except (TypeError, ValueError):
         return None
     gains, losses = [], []
     for i in range(1, len(values)):
@@ -32,6 +42,8 @@ def rsi(values, period=14):
 
 def atr(rows, period=14):
     if period <= 0 or len(rows) <= period:
+        return None
+    if not _valid_ohlc(rows):
         return None
     trs = []
     for i in range(1, len(rows)):
