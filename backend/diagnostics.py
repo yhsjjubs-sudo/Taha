@@ -1,5 +1,6 @@
 """Read-only helpers for describing quote and candle data freshness."""
 from datetime import datetime, timezone
+from math import isfinite
 
 
 def parse_utc(value):
@@ -8,7 +9,7 @@ def parse_utc(value):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
@@ -19,11 +20,17 @@ def freshness_label(age_seconds):
     """Label data freshness in plain language; thresholds are informational."""
     if age_seconds is None:
         return "unknown"
-    if age_seconds < 0:
+    try:
+        age = float(age_seconds)
+    except (TypeError, ValueError, OverflowError):
+        return "unknown"
+    if not isfinite(age):
+        return "unknown"
+    if age < 0:
         return "clock_mismatch"
-    if age_seconds <= 30:
+    if age <= 30:
         return "fresh"
-    if age_seconds <= 180:
+    if age <= 180:
         return "delayed"
     return "stale"
 
@@ -36,7 +43,11 @@ def candle_freshness(candle_time, now=None, timeframe_seconds=300):
         current = current.replace(tzinfo=timezone.utc)
     if parsed is None:
         return {"age_seconds": None, "label": "unknown"}
-    age = (current.astimezone(timezone.utc) - parsed).total_seconds()
+    try:
+        timeframe = max(0, int(timeframe_seconds))
+        age = (current.astimezone(timezone.utc) - parsed).total_seconds()
+    except (TypeError, ValueError, OverflowError):
+        return {"age_seconds": None, "label": "unknown"}
     # Candles are timestamped at their open; allow the nominal timeframe window.
-    effective_age = max(0.0, age - max(0, timeframe_seconds))
+    effective_age = max(0.0, age - timeframe)
     return {"age_seconds": round(age, 2), "label": freshness_label(effective_age)}
