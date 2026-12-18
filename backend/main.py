@@ -1,5 +1,6 @@
 """ARVAN AI MT5 read-only bridge. No trade/order endpoints are implemented."""
 from datetime import datetime, timezone
+from functools import wraps
 import os
 import time
 
@@ -35,6 +36,18 @@ def connect_terminal():
         raise HTTPException(status_code=503, detail=f"MT5 initialize failed: {mt5.last_error()}")
 
 
+def terminal_session(endpoint):
+    """Ensure every initialized MT5 session is closed, including on exceptions."""
+    @wraps(endpoint)
+    def wrapped(*args, **kwargs):
+        connect_terminal()
+        try:
+            return endpoint(*args, **kwargs)
+        finally:
+            mt5.shutdown()
+    return wrapped
+
+
 def response_meta():
     return {"server_time": datetime.now(timezone.utc).isoformat(), "orders_enabled": False}
 
@@ -50,10 +63,8 @@ def root():
 
 
 @app.get("/health")
+@terminal_session
 def health():
-    ok = mt5.initialize()
-    if not ok:
-        return {"connected": False, "error": str(mt5.last_error()), **response_meta()}
     info = mt5.terminal_info()
     account = mt5.account_info()
     result = {
@@ -62,19 +73,17 @@ def health():
         "account_logged_in": account is not None,
         **response_meta(),
     }
-    mt5.shutdown()
     return result
 
 
 @app.get("/symbol")
+@terminal_session
 def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
     connect_terminal()
     if not mt5.symbol_select(symbol, True):
-        mt5.shutdown()
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     info = mt5.symbol_info(symbol)
     if info is None:
-        mt5.shutdown()
         raise HTTPException(status_code=404, detail=f"No symbol info: {symbol}")
     result = {
         "symbol": info.name,
@@ -86,11 +95,11 @@ def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
         "trade_allowed": bool(info.trade_mode),
         **response_meta(),
     }
-    mt5.shutdown()
     return result
 
 
 @app.get("/candles")
+@terminal_session
 def candles(
     symbol: str = Query("XAUUSD", min_length=1, max_length=32),
     timeframe: str = Query("M5"),
@@ -101,12 +110,10 @@ def candles(
         raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
     connect_terminal()
     if not mt5.symbol_select(symbol, True):
-        mt5.shutdown()
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
     if rates is None or len(rates) == 0:
         error = mt5.last_error()
-        mt5.shutdown()
         raise HTTPException(status_code=503, detail=f"No candle data: {error}")
     items = []
     for row in rates:
@@ -117,11 +124,11 @@ def candles(
             "low": float(row["low"]), "close": float(row["close"]),
             "tick_volume": int(row["tick_volume"]), "spread": int(row["spread"]),
         })
-    mt5.shutdown()
     return {"symbol": symbol, "timeframe": timeframe, "count": len(items), "candles": items, **response_meta()}
 
 
 @app.get("/analysis")
+@terminal_session
 def analysis(
     symbol: str = Query("XAUUSD", min_length=1, max_length=32),
     timeframe: str = Query("M5"),
@@ -133,31 +140,27 @@ def analysis(
         raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
     connect_terminal()
     if not mt5.symbol_select(symbol, True):
-        mt5.shutdown()
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
     if rates is None or len(rates) == 0:
         error = mt5.last_error()
-        mt5.shutdown()
         raise HTTPException(status_code=503, detail=f"No candle data: {error}")
     rows = [{
         "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
         "open": float(row["open"]), "high": float(row["high"]),
         "low": float(row["low"]), "close": float(row["close"]),
     } for row in rates]
-    mt5.shutdown()
     return {"symbol": symbol, "timeframe": timeframe, **analyze(rows), **response_meta()}
 
 
 @app.get("/latest")
+@terminal_session
 def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
     connect_terminal()
     if not mt5.symbol_select(symbol, True):
-        mt5.shutdown()
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     tick = mt5.symbol_info_tick(symbol)
     if tick is None:
-        mt5.shutdown()
         raise HTTPException(status_code=503, detail="No tick data")
     timestamp = datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat()
     age = round(tick_age_seconds(tick.time), 2)
@@ -169,5 +172,4 @@ def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
         "tick_freshness": freshness_label(age),
         **response_meta(),
     }
-    mt5.shutdown()
     return result
