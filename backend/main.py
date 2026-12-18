@@ -4,7 +4,7 @@ import os
 
 import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.cors import CORSMiddleware\nfrom backend.analysis import analyze
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.0")
 
@@ -101,6 +101,38 @@ def candles(
         })
     mt5.shutdown()
     return {"symbol": symbol, "timeframe": timeframe, "count": len(items), "candles": items}
+
+@app.get("/analysis")
+def analysis(
+    symbol: str = Query("XAUUSD", min_length=1, max_length=32),
+    timeframe: str = Query("M5"),
+    count: int = Query(300, ge=60, le=2000),
+):
+    """Return a rule-based directional bias; never places an order."""
+    timeframe = timeframe.upper()
+    if timeframe not in TIMEFRAMES:
+        raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
+    connect_terminal()
+    if not mt5.symbol_select(symbol, True):
+        mt5.shutdown()
+        raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
+    rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
+    if rates is None or len(rates) == 0:
+        error = mt5.last_error()
+        mt5.shutdown()
+        raise HTTPException(status_code=503, detail=f"No candle data: {error}")
+    rows = []
+    for row in rates:
+        rows.append({
+            "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
+            "open": float(row["open"]),
+            "high": float(row["high"]),
+            "low": float(row["low"]),
+            "close": float(row["close"]),
+        })
+    mt5.shutdown()
+    # MT5 rates are chronologically ordered; the analysis uses that order.
+    return {"symbol": symbol, "timeframe": timeframe, **analyze(rows)}
 
 @app.get("/latest")
 def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
