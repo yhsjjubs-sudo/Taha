@@ -17,7 +17,9 @@
     $('connection').style.color = 'var(--red)';
     $('connectionDetail').textContent = reason || 'اتصال برقرار نشد';
     $('modeBadge').textContent = '● حالت DEMO / آفلاین';
-    $('price').textContent = '—';\n    $('quoteTime').textContent = '—';\n    $('atrPercent').textContent = '—';
+    $('price').textContent = '—';
+    $('quoteTime').textContent = '—';
+    $('atrPercent').textContent = '—';
     $('ask').textContent = 'Ask: —';
     $('signal').textContent = 'WAIT · بدون داده';
     $('signalNote').textContent = 'برای جلوگیری از نمایش قیمت ساختگی، داده‌ای نشان داده نمی‌شود.';
@@ -46,10 +48,13 @@
       if (!health.connected) throw new Error('ترمینال MT5 وصل نیست');
       $('connection').textContent = 'وصل';
       $('connection').style.color = 'var(--green)';
-      $('connectionDetail').textContent = health.terminal || 'MT5 connected';
+      const freshness = latest.tick_freshness || 'unknown';
+      const freshnessFa = { fresh: 'تازه', delayed: 'با تأخیر', stale: 'کهنه', unknown: 'نامشخص', clock_mismatch: 'اختلاف ساعت' };
+      $('connectionDetail').textContent = (health.terminal || 'MT5 connected') + ' | قیمت: ' + (freshnessFa[freshness] || freshness) + ' (' + (latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds + 's') + ')';
       $('modeBadge').textContent = '● داده MT5 · فقط خواندنی';
       $('symbol').textContent = latest.symbol || 'XAUUSD';
-      $('price').textContent = Number(latest.bid).toFixed(2);\n      $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
+      $('price').textContent = Number(latest.bid).toFixed(2);
+      $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
       $('tfValue').textContent = timeframe;
       candles = Array.isArray(candleData.candles) ? candleData.candles : [];
@@ -63,7 +68,8 @@
       $('rsi').textContent = indicators.rsi14 == null ? '—' : indicators.rsi14;
       $('ema20').textContent = indicators.ema20 == null ? '—' : Number(indicators.ema20).toFixed(2);
       $('ema50').textContent = indicators.ema50 == null ? '—' : Number(indicators.ema50).toFixed(2);
-      $('atr').textContent = indicators.atr14 == null ? '—' : Number(indicators.atr14).toFixed(2);\n      $('atrPercent').textContent = indicators.atr_percent_of_price == null ? '—' : Number(indicators.atr_percent_of_price).toFixed(4) + '%';
+      $('atr').textContent = indicators.atr14 == null ? '—' : Number(indicators.atr14).toFixed(2);
+      $('atrPercent').textContent = indicators.atr_percent_of_price == null ? '—' : Number(indicators.atr_percent_of_price).toFixed(4) + '%';
     } catch (error) {
       showOffline(error.message || 'خطای اتصال');
     }
