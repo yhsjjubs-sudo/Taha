@@ -16,7 +16,7 @@ app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
 
 def api_key_matches(provided, expected):
     """Compare configured API credentials without leaking timing information."""
-    return bool(provided and expected) and secrets.compare_digest(str(provided), str(expected))
+    return bool(provided and expected) and secrets.compare_digest(str(provided).encode("utf-8"), str(expected).encode("utf-8"))
 
 
 @app.middleware("http")
