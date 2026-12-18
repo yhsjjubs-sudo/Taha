@@ -28,7 +28,7 @@ def rsi(values, period=14):
     try:
         if not all(isfinite(float(value)) for value in values):
             return None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     values = [float(value) for value in values]
     gains, losses = [], []
@@ -53,6 +53,12 @@ def atr(rows, period=14):
         return None
     if not _valid_ohlc(rows):
         return None
+    # Convert OHLC fields before arithmetic; input feeds may encode prices as strings.
+    rows = [
+        {**row, "high": float(row["high"]), "low": float(row["low"]),
+         "close": float(row["close"])}
+        for row in rows
+    ]
     trs = []
     for i in range(1, len(rows)):
         cur, prev = rows[i], rows[i - 1]
