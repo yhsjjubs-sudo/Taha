@@ -13,6 +13,14 @@
   const ctx = canvas.getContext('2d');
 
   function message(text) { $('chartMessage').textContent = text; }
+
+  function isValidCandle(c) {
+    if (!c || typeof c !== 'object') return false;
+    const values = ['open', 'high', 'low', 'close'].map(key => Number(c[key]));
+    if (!values.every(Number.isFinite)) return false;
+    const [open, high, low, close] = values;
+    return high >= Math.max(open, close) && low <= Math.min(open, close) && high >= low;
+  }
   function setRefreshState(active) {
     const button = $('refreshBtn');
     button.disabled = active;
@@ -77,9 +85,10 @@
       const spread = Number(latest.ask) - Number(latest.bid);
       $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
       $('tfValue').textContent = timeframe;
-      candles = Array.isArray(candleData.candles) ? candleData.candles : [];
+      const receivedCandles = Array.isArray(candleData.candles) ? candleData.candles : [];
+      candles = receivedCandles.filter(isValidCandle);
       draw();
-      message('کندل‌های MT5 دریافت شدند: ' + candles.length + ' | تایم: ' + timeframe);
+      message('کندل‌های معتبر MT5: ' + candles.length + ' از ' + receivedCandles.length + ' | تایم: ' + timeframe);
       const signalMap = { BUY_BIAS: 'BUY BIAS · تمایل خرید', SELL_BIAS: 'SELL BIAS · تمایل فروش', WAIT: 'WAIT · انتظار' };
       $('signal').textContent = signalMap[analysis.signal] || 'WAIT';
       $('signal').style.color = analysis.signal === 'BUY_BIAS' ? 'var(--green)' : analysis.signal === 'SELL_BIAS' ? 'var(--red)' : 'var(--muted)';
