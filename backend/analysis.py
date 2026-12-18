@@ -17,7 +17,9 @@ def ema(values, period):
     result = sum(values[:period]) / period
     for value in values[period:]:
         result = alpha * value + (1.0 - alpha) * result
-    return result
+        if not isfinite(result):
+            return None
+    return result if isfinite(result) else None
 
 
 def rsi(values, period=14):
@@ -43,7 +45,8 @@ def rsi(values, period=14):
         avg_loss = (avg_loss * (period - 1) + loss) / period
     if avg_loss == 0:
         return 100.0 if avg_gain else 50.0
-    return 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
+    result = 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
+    return result if isfinite(result) else None
 
 
 def atr(rows, period=14):
@@ -67,7 +70,8 @@ def atr(rows, period=14):
             abs(cur["high"] - prev["close"]),
             abs(cur["low"] - prev["close"]),
         ))
-    return sum(trs[-period:]) / period
+    result = sum(trs[-period:]) / period
+    return result if isfinite(result) else None
 
 
 def _valid_ohlc(rows):
