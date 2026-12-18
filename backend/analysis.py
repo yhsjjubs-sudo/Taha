@@ -86,6 +86,8 @@ def _score_strength(score):
 
 def analyze(rows):
     """Rows must be chronological dicts with valid open/high/low/close."""
+    if not isinstance(rows, (list, tuple)):
+        return {"status": "invalid_data", "signal": "WAIT", "score": 0}
     if len(rows) < 60:
         return {
             "status": "insufficient_data",
