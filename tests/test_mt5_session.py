@@ -60,6 +60,22 @@ class MT5SessionTests(unittest.TestCase):
         symbol_info_tick.assert_called_once_with("XAUUSD")
         shutdown.assert_called_once_with()
 
+    @patch.object(main.mt5, "shutdown")
+    @patch.object(main, "connect_terminal")
+    def test_terminal_lock_is_held_during_endpoint(self, connect, shutdown):
+        observed = []
+
+        @main.terminal_session
+        def sample_endpoint():
+            observed.append(main.MT5_LOCK.locked())
+            return "ok"
+
+        self.assertEqual(sample_endpoint(), "ok")
+        self.assertEqual(observed, [True])
+        self.assertFalse(main.MT5_LOCK.locked())
+        connect.assert_called_once_with()
+        shutdown.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()
