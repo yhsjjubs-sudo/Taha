@@ -61,6 +61,15 @@ def _valid_ohlc(rows):
     return True
 
 
+def _score_strength(score):
+    """Return a descriptive label for the small rule score, not probability."""
+    if score >= 2:
+        return "bullish_bias"
+    if score <= -2:
+        return "bearish_bias"
+    return "neutral_or_mixed"
+
+
 def analyze(rows):
     """Rows must be chronological dicts with valid open/high/low/close."""
     if len(rows) < 60:
@@ -121,6 +130,7 @@ def analyze(rows):
         "status": "ok",
         "signal": signal,
         "score": score,
+        "score_strength": _score_strength(score),
         "indicators": {
             "ema20": round(e20, 5) if e20 is not None else None,
             "ema50": round(e50, 5) if e50 is not None else None,
@@ -131,8 +141,8 @@ def analyze(rows):
         "reasons": reasons,
         "candle_time": recent.get("time"),
         "disclaimer": (
-            "Rule-based informational bias only; ATR percentage is descriptive volatility context, "
-            "not a stop-loss or position-size recommendation. Not a validated trading system. "
-            "No orders are placed."
+            "Rule-based informational bias only; score_strength is a descriptive label, not a probability or confidence estimate. "
+            "ATR percentage is descriptive volatility context, not a stop-loss or position-size recommendation. "
+            "Not a validated trading system. No orders are placed."
         ),
     }
