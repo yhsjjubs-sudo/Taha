@@ -28,6 +28,11 @@
     const [open, high, low, close] = values;
     return high >= Math.max(open, close) && low <= Math.min(open, close) && high >= low;
   }
+  function safeNumber(value, digits = 2) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(digits) : '—';
+  }
+
   function setRefreshState(active) {
     const button = $('refreshBtn');
     button.disabled = active;
@@ -101,11 +106,11 @@
       $('signal').style.color = analysis.signal === 'BUY_BIAS' ? 'var(--green)' : analysis.signal === 'SELL_BIAS' ? 'var(--red)' : 'var(--muted)';
       $('signalNote').textContent = (analysis.reasons || []).join(' | ') || analysis.disclaimer || 'تحلیل در دسترس نیست.';
       const indicators = analysis.indicators || {};
-      $('rsi').textContent = indicators.rsi14 == null ? '—' : indicators.rsi14;
-      $('ema20').textContent = indicators.ema20 == null ? '—' : Number(indicators.ema20).toFixed(2);
-      $('ema50').textContent = indicators.ema50 == null ? '—' : Number(indicators.ema50).toFixed(2);
-      $('atr').textContent = indicators.atr14 == null ? '—' : Number(indicators.atr14).toFixed(2);
-      $('atrPercent').textContent = indicators.atr_percent_of_price == null ? '—' : Number(indicators.atr_percent_of_price).toFixed(4) + '%';
+      $('rsi').textContent = safeNumber(indicators.rsi14, 1);
+      $('ema20').textContent = safeNumber(indicators.ema20);
+      $('ema50').textContent = safeNumber(indicators.ema50);
+      $('atr').textContent = safeNumber(indicators.atr14);
+      $('atrPercent').textContent = Number.isFinite(Number(indicators.atr_percent_of_price)) ? safeNumber(indicators.atr_percent_of_price, 4) + '%' : '—';
     } catch (error) {
       showOffline(error.message || 'خطای اتصال');
     } finally {
