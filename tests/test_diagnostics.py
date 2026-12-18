@@ -10,12 +10,18 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_parse_invalid_timestamp(self):
         self.assertIsNone(parse_utc("not-a-time"))
+        self.assertIsNone(parse_utc(None))
 
     def test_freshness_thresholds(self):
         self.assertEqual(freshness_label(10), "fresh")
         self.assertEqual(freshness_label(60), "delayed")
         self.assertEqual(freshness_label(240), "stale")
         self.assertEqual(freshness_label(None), "unknown")
+
+    def test_malformed_and_non_finite_age_is_unknown(self):
+        self.assertEqual(freshness_label("oops"), "unknown")
+        self.assertEqual(freshness_label(float("nan")), "unknown")
+        self.assertEqual(freshness_label(float("inf")), "unknown")
 
     def test_clock_mismatch(self):
         self.assertEqual(freshness_label(-1), "clock_mismatch")
