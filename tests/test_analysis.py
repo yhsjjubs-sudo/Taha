@@ -58,6 +58,18 @@ class AnalysisTests(unittest.TestCase):
     def test_atr_returns_none_when_insufficient(self):
         self.assertIsNone(atr(sample_rows(14), 14))
 
+
+    def test_ema_rejects_non_finite_values(self):
+        self.assertIsNone(ema([1.0, 2.0, float("nan")], 2))
+
+    def test_rsi_rejects_non_finite_values(self):
+        self.assertIsNone(rsi([1.0, 2.0, float("inf")], 1))
+
+    def test_atr_rejects_invalid_candle_data(self):
+        rows = sample_rows(20)
+        rows[-1]["low"] = float("nan")
+        self.assertIsNone(atr(rows, 14))
+
     def test_analysis_shape_and_atr_percent(self):
         result = analyze(sample_rows())
         self.assertEqual(result["status"], "ok")
