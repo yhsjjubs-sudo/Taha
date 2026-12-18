@@ -48,11 +48,14 @@ class AnalysisTests(unittest.TestCase):
     def test_atr_returns_none_when_insufficient(self):
         self.assertIsNone(atr(sample_rows(14), 14))
 
-    def test_analysis_shape(self):
+    def test_analysis_shape_and_atr_percent(self):
         result = analyze(sample_rows())
         self.assertEqual(result["status"], "ok")
         self.assertIn(result["signal"], ["BUY_BIAS", "SELL_BIAS", "WAIT"])
         self.assertIn("indicators", result)
+        self.assertIn("atr_percent_of_price", result["indicators"])
+        self.assertGreater(result["indicators"]["atr_percent_of_price"], 0)
+        self.assertIn("descriptive volatility context", result["disclaimer"])
         self.assertIn("disclaimer", result)
 
     def test_insufficient_data_waits(self):
