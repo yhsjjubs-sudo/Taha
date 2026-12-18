@@ -1,0 +1,84 @@
+"""Rule-based technical analysis module. Outputs informational signals only."""
+from math import isfinite
+
+def ema(values, period):
+    if len(values) < period:
+        return None
+    alpha = 2.0 / (period + 1.0)
+    result = sum(values[:period]) / period
+    for value in values[period:]:
+        result = alpha * value + (1.0 - alpha) * result
+    return result
+
+def rsi(values, period=14):
+    if len(values) <= period:
+        return None
+    gains, losses = [], []
+    for i in range(1, len(values)):
+        delta = values[i] - values[i-1]
+        gains.append(max(delta, 0.0))
+        losses.append(max(-delta, 0.0))
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+    for gain, loss in zip(gains[period:], losses[period:]):
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+    if avg_loss == 0:
+        return 100.0 if avg_gain else 50.0
+    return 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
+
+def atr(rows, period=14):
+    if len(rows) <= period:
+        return None
+    trs=[]
+    for i in range(1, len(rows)):
+        cur, prev = rows[i], rows[i-1]
+        trs.append(max(cur["high"]-cur["low"], abs(cur["high"]-prev["close"]), abs(cur["low"]-prev["close"])))
+    return sum(trs[-period:]) / period
+
+def analyze(rows):
+    """rows must be chronological dicts with open/high/low/close."""
+    if len(rows) < 60:
+        return {"status":"insufficient_data", "signal":"WAIT", "score":0, "message":"At least 60 candles are required."}
+    closes=[float(row["close"]) for row in rows]
+    if not all(isfinite(x) for x in closes):
+        return {"status":"invalid_data", "signal":"WAIT", "score":0}
+    e20, e50 = ema(closes,20), ema(closes,50)
+    r = rsi(closes,14)
+    volatility = atr(rows,14)
+    score=0
+    reasons=[]
+    if e20 is not None and e50 is not None:
+        if e20 > e50:
+            score += 1; reasons.append("EMA20 above EMA50")
+        elif e20 < e50:
+            score -= 1; reasons.append("EMA20 below EMA50")
+    if r is not None:
+        if 50 < r < 70:
+            score += 1; reasons.append("RSI supports bullish momentum")
+        elif 30 < r < 50:
+            score -= 1; reasons.append("RSI supports bearish momentum")
+        elif r >= 70:
+            reasons.append("RSI elevated; bullish entry caution")
+        elif r <= 30:
+            reasons.append("RSI low; bearish entry caution")
+    recent=rows[-1]
+    if recent["close"] > rows[-2]["high"]:
+        score += 1; reasons.append("Close broke previous candle high")
+    elif recent["close"] < rows[-2]["low"]:
+        score -= 1; reasons.append("Close broke previous candle low")
+    if score >= 2:
+        signal="BUY_BIAS"
+    elif score <= -2:
+        signal="SELL_BIAS"
+    else:
+        signal="WAIT"
+    return {
+        "status":"ok",
+        "signal":signal,
+        "score":score,
+        "indicators":{"ema20":round(e20,5) if e20 else None,"ema50":round(e50,5) if e50 else None,"rsi14":round(r,2) if r is not None else None,"atr14":round(volatility,5) if volatility is not None else None},
+        "reasons":reasons,
+        "candle_time":recent.get("time"),
+        "disclaimer":"Rule-based informational bias only; not a validated trading system. No orders are placed."
+    }
