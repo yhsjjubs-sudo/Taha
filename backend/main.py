@@ -79,7 +79,6 @@ def health():
 @app.get("/symbol")
 @terminal_session
 def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
-    connect_terminal()
     if not mt5.symbol_select(symbol, True):
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     info = mt5.symbol_info(symbol)
@@ -108,7 +107,6 @@ def candles(
     timeframe = timeframe.upper()
     if timeframe not in TIMEFRAMES:
         raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
-    connect_terminal()
     if not mt5.symbol_select(symbol, True):
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
@@ -138,7 +136,6 @@ def analysis(
     timeframe = timeframe.upper()
     if timeframe not in TIMEFRAMES:
         raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
-    connect_terminal()
     if not mt5.symbol_select(symbol, True):
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
@@ -156,7 +153,6 @@ def analysis(
 @app.get("/latest")
 @terminal_session
 def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
-    connect_terminal()
     if not mt5.symbol_select(symbol, True):
         raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
     tick = mt5.symbol_info_tick(symbol)
