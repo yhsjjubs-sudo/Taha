@@ -2,15 +2,33 @@
 from datetime import datetime, timezone
 from functools import wraps
 import os
+import secrets
 import time
 
 import MetaTrader5 as mt5
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from backend.analysis import analyze
 from backend.diagnostics import freshness_label
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
+
+def api_key_matches(provided, expected):
+    """Compare configured API credentials without leaking timing information."""
+    return bool(provided and expected) and secrets.compare_digest(str(provided), str(expected))
+
+
+@app.middleware("http")
+async def api_key_guard(request: Request, call_next):
+    """Require an API key when ARVAN_API_KEY is configured; allow CORS preflight."""
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    expected = os.getenv("ARVAN_API_KEY", "").strip()
+    if expected and not api_key_matches(request.headers.get("X-API-Key", ""), expected):
+        return JSONResponse(status_code=401, content={"detail": "API key required or invalid"})
+    return await call_next(request)
+
 
 origins = [
     x.strip()
