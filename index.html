@@ -12,23 +12,24 @@
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}.card{background:linear-gradient(145deg,#152338,#101a2a);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
 .label{font-size:12px;color:var(--muted)}.value{font-size:26px;font-weight:800;margin-top:12px}.change{font-size:12px;color:var(--green);margin-top:8px}
 .section{margin-top:18px;display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.heading{font-weight:700;margin-bottom:14px}
-.chart{height:245px;border-radius:12px;background:repeating-linear-gradient(0deg,transparent 0 48px,#24344b 49px 50px),repeating-linear-gradient(90deg,transparent 0 68px,#24344b 69px 70px);display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+.chart{min-height:270px;border-radius:12px;background:repeating-linear-gradient(0deg,transparent 0 48px,#24344b 49px 50px),repeating-linear-gradient(90deg,transparent 0 68px,#24344b 69px 70px);color:var(--muted);text-align:center;padding:12px}
 .signal{border:1px solid #285844;background:#112b25;border-radius:12px;padding:16px}.signal strong{color:var(--green);font-size:22px}.rows{display:grid;gap:12px;margin-top:16px}.row{display:flex;justify-content:space-between;gap:12px;font-size:13px}.row span:first-child{color:var(--muted)}
 .notice{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.9;border-top:1px solid var(--line);padding-top:14px}
 button{border:1px solid var(--line);background:#1b2c43;color:var(--text);border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}button:hover{border-color:var(--accent)}
+.controls{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;justify-content:center}.chart canvas{width:100%;height:220px;display:block}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.section{grid-template-columns:1fr}.value{font-size:22px}.wrap{padding:14px}}
 </style></head>
 <body><main class="wrap">
-<header class="top"><div><div class="brand">ARVAN <span>AI</span></div><div class="sub">سامانه تحلیل هوشمند بازار طلا · نسخه آزمایشی</div></div><div style="display:flex;gap:10px;align-items:center"><span class="pill">● حالت DEMO</span><button onclick="alert('در نسخه بعدی تنظیمات اضافه می‌شود')">تنظیمات</button></div></header>
+<header class="top"><div><div class="brand">ARVAN <span>AI</span></div><div class="sub">سامانه تحلیل بازار طلا · داشبورد آزمایشی فقط خواندنی</div></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="pill" id="modeBadge">● حالت DEMO</span><button id="settingsBtn">تنظیم آدرس API</button><button id="refreshBtn">به‌روزرسانی</button></div></header>
 <section class="grid">
-<div class="card"><div class="label">نماد</div><div class="value">XAUUSD</div><div class="change">طلای جهانی / دلار</div></div>
-<div class="card"><div class="label">قیمت نمونه</div><div class="value" id="price">2650.00</div><div class="change">نمایشی — بدون اتصال بازار</div></div>
-<div class="card"><div class="label">تایم‌فریم</div><div class="value">M5</div><div class="change">۵ دقیقه‌ای</div></div>
-<div class="card"><div class="label">وضعیت اتصال</div><div class="value" style="color:var(--red)">قطع</div><div class="change" style="color:var(--muted)">MT5 هنوز متصل نیست</div></div>
+<div class="card"><div class="label">نماد</div><div class="value" id="symbol">XAUUSD</div><div class="change">طلای جهانی / دلار</div></div>
+<div class="card"><div class="label">قیمت Bid</div><div class="value" id="price">—</div><div class="change" id="ask">Ask: —</div></div>
+<div class="card"><div class="label">تایم‌فریم</div><div class="value" id="tfValue">M5</div><div class="change">قابل انتخاب</div></div>
+<div class="card"><div class="label">وضعیت اتصال</div><div class="value" id="connection" style="color:var(--red)">قطع</div><div class="change" id="connectionDetail" style="color:var(--muted)">API تنظیم نشده</div></div>
 </section>
 <section class="section">
-<div class="card"><div class="heading">نمودار بازار</div><div class="chart">نمودار در نسخهٔ بعد با دادهٔ واقعی پیاده‌سازی می‌شود.<br>اکنون فقط پیش‌نمایش رابط کاربری است.</div></div>
-<div class="card"><div class="heading">تحلیل و سیگنال نمونه</div><div class="signal"><div class="label">وضعیت سیگنال</div><strong>WAIT · منتظر تأیید</strong><p style="font-size:12px;line-height:1.8;color:var(--muted)">این سیگنال ساختگی است؛ برای معامله استفاده نشود.</p></div><div class="rows"><div class="row"><span>روند</span><b>نامشخص</b></div><div class="row"><span>قدرت سیگنال</span><b>—</b></div><div class="row"><span>مدیریت ریسک</span><b>فعال‌نشده</b></div><div class="row"><span>ارسال سفارش</span><b style="color:var(--red)">غیرفعال</b></div></div></div>
+<div class="card"><div class="heading">نمودار کندل بازار</div><div class="chart" id="chartHost">برای نمایش دادهٔ MT5، آدرس API را تنظیم کنید.</div></div>
+<div class="card"><div class="heading">تحلیل قانون‌محور</div><div class="signal"><div class="label">جهت احتمالی</div><strong id="signal">WAIT · منتظر داده</strong><p id="signalNote" style="font-size:12px;line-height:1.8;color:var(--muted)">تحلیل اطلاعاتی است و استراتژی تأییدشده محسوب نمی‌شود.</p></div><div class="rows"><div class="row"><span>RSI(14)</span><b id="rsi">—</b></div><div class="row"><span>EMA20</span><b id="ema20">—</b></div><div class="row"><span>EMA50</span><b id="ema50">—</b></div><div class="row"><span>ATR(14)</span><b id="atr">—</b></div><div class="row"><span>ارسال سفارش</span><b style="color:var(--red)">غیرفعال</b></div></div></div>
 </section>
-<div class="notice">هشدار ریسک: این نسخه صرفاً یک نمونهٔ رابط کاربری است. داده‌ها و سیگنال‌ها واقعی نیستند، به بروکر متصل نیست و سفارش خرید یا فروش ارسال نمی‌کند. قبل از هر استفادهٔ مالی باید اتصال داده، آزمون و کنترل ریسک به‌صورت مستقل تکمیل شود.</div>
+<div class="notice">هشدار: این داشبورد فقط داده و تحلیل را نمایش می‌دهد؛ هیچ سفارشی ارسال نمی‌کند. برای اتصال، سرویس FastAPI روی رایانه‌ای که MT5 اجرا می‌شود باید فعال باشد. آدرس API را فقط در محیط امن وارد کنید؛ API را بدون احراز هویت روی اینترنت عمومی قرار ندهید. تحلیل‌ها تضمین سود یا توصیه مالی نیستند.</div>
 </main><script src="app.js" defer></script></body></html>
