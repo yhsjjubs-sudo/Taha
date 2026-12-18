@@ -6,6 +6,7 @@
   let timeframe = 'M5';
   let apiBase = (localStorage.getItem('arvanApiBase') || '').replace(/\/$/, '');
   let candles = [];
+  let refreshInProgress = false;
 
   host.innerHTML = '<div class="controls"><button data-tf="M5">M5</button><button data-tf="M15">M15</button><button data-tf="H1">H1</button></div><canvas id="marketChart"></canvas><div id="chartMessage" style="font-size:11px;color:var(--muted);margin-top:8px">داده هنوز دریافت نشده است.</div>';
   const canvas = $('marketChart');
@@ -36,7 +37,9 @@
   }
 
   async function refresh() {
+    if (refreshInProgress) return;
     if (!apiBase) { showOffline('API تنظیم نشده'); return; }
+    refreshInProgress = true;
     $('connectionDetail').textContent = 'در حال اتصال…';
     try {
       const [health, latest, candleData, analysis] = await Promise.all([
@@ -72,6 +75,8 @@
       $('atrPercent').textContent = indicators.atr_percent_of_price == null ? '—' : Number(indicators.atr_percent_of_price).toFixed(4) + '%';
     } catch (error) {
       showOffline(error.message || 'خطای اتصال');
+    } finally {
+      refreshInProgress = false;
     }
   }
 
@@ -124,5 +129,7 @@
     refresh();
   }));
   window.addEventListener('resize', draw);
+  // Refresh quietly every 30 seconds; the guard prevents overlapping requests.
+  window.setInterval(refresh, 30000);
   showOffline(apiBase ? 'منتظر اتصال API' : 'API تنظیم نشده');
 })();
