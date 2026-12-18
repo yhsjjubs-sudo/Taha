@@ -1,40 +1,122 @@
-/* ARVAN AI dashboard - demo-only synthetic candles. No broker connection or orders. */
+/* ARVAN AI dashboard: MT5 read-only API integration. No order placement. */
 (() => {
-  const host = document.querySelector('.chart');
-  const priceEl = document.getElementById('price');
-  if (!host || !priceEl) return;
-  let tf = 'M5', candles = [], last = 2650;
-  const makeData = (count=60) => {
-    candles=[]; let p=last;
-    for(let i=0;i<count;i++){
-      const open=p, move=(Math.random()-.49)*2.8, close=open+move;
-      candles.push({open,close,high:Math.max(open,close)+Math.random()*.7,low:Math.min(open,close)-Math.random()*.7});
-      p=close;
+  const $ = id => document.getElementById(id);
+  const host = $('chartHost');
+  if (!host) return;
+  let timeframe = 'M5';
+  let apiBase = (localStorage.getItem('arvanApiBase') || '').replace(/\/$/, '');
+  let candles = [];
+
+  host.innerHTML = '<div class="controls"><button data-tf="M5">M5</button><button data-tf="M15">M15</button><button data-tf="H1">H1</button></div><canvas id="marketChart"></canvas><div id="chartMessage" style="font-size:11px;color:var(--muted);margin-top:8px">داده هنوز دریافت نشده است.</div>';
+  const canvas = $('marketChart');
+  const ctx = canvas.getContext('2d');
+
+  function message(text) { $('chartMessage').textContent = text; }
+  function showOffline(reason) {
+    $('connection').textContent = 'قطع';
+    $('connection').style.color = 'var(--red)';
+    $('connectionDetail').textContent = reason || 'اتصال برقرار نشد';
+    $('modeBadge').textContent = '● حالت DEMO / آفلاین';
+    $('price').textContent = '—';
+    $('ask').textContent = 'Ask: —';
+    $('signal').textContent = 'WAIT · بدون داده';
+    $('signalNote').textContent = 'برای جلوگیری از نمایش قیمت ساختگی، داده‌ای نشان داده نمی‌شود.';
+    $('rsi').textContent = $('ema20').textContent = $('ema50').textContent = $('atr').textContent = '—';
+    candles = [];
+    draw();
+    message('اتصال API برقرار نیست. آدرس API را تنظیم و دوباره تلاش کنید.');
+  }
+
+  async function getJson(path) {
+    const response = await fetch(apiBase + path, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' در ' + path);
+    return response.json();
+  }
+
+  async function refresh() {
+    if (!apiBase) { showOffline('API تنظیم نشده'); return; }
+    $('connectionDetail').textContent = 'در حال اتصال…';
+    try {
+      const [health, latest, candleData, analysis] = await Promise.all([
+        getJson('/health'),
+        getJson('/latest?symbol=XAUUSD'),
+        getJson('/candles?symbol=XAUUSD&timeframe=' + timeframe + '&count=120'),
+        getJson('/analysis?symbol=XAUUSD&timeframe=' + timeframe + '&count=300')
+      ]);
+      if (!health.connected) throw new Error('ترمینال MT5 وصل نیست');
+      $('connection').textContent = 'وصل';
+      $('connection').style.color = 'var(--green)';
+      $('connectionDetail').textContent = health.terminal || 'MT5 connected';
+      $('modeBadge').textContent = '● داده MT5 · فقط خواندنی';
+      $('symbol').textContent = latest.symbol || 'XAUUSD';
+      $('price').textContent = Number(latest.bid).toFixed(2);
+      $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
+      $('tfValue').textContent = timeframe;
+      candles = Array.isArray(candleData.candles) ? candleData.candles : [];
+      draw();
+      message('کندل‌های MT5 دریافت شدند: ' + candles.length + ' | تایم: ' + timeframe);
+      const signalMap = { BUY_BIAS: 'BUY BIAS · تمایل خرید', SELL_BIAS: 'SELL BIAS · تمایل فروش', WAIT: 'WAIT · انتظار' };
+      $('signal').textContent = signalMap[analysis.signal] || 'WAIT';
+      $('signal').style.color = analysis.signal === 'BUY_BIAS' ? 'var(--green)' : analysis.signal === 'SELL_BIAS' ? 'var(--red)' : 'var(--muted)';
+      $('signalNote').textContent = (analysis.reasons || []).join(' | ') || analysis.disclaimer || 'تحلیل در دسترس نیست.';
+      const indicators = analysis.indicators || {};
+      $('rsi').textContent = indicators.rsi14 == null ? '—' : indicators.rsi14;
+      $('ema20').textContent = indicators.ema20 == null ? '—' : Number(indicators.ema20).toFixed(2);
+      $('ema50').textContent = indicators.ema50 == null ? '—' : Number(indicators.ema50).toFixed(2);
+      $('atr').textContent = indicators.atr14 == null ? '—' : Number(indicators.atr14).toFixed(2);
+    } catch (error) {
+      showOffline(error.message || 'خطای اتصال');
     }
-    last=p; priceEl.textContent=p.toFixed(2);
-  };
-  host.innerHTML = '<div class="chart-tools" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;justify-content:center"><button data-tf="M5">M5</button><button data-tf="M15">M15</button><button data-tf="H1">H1</button><button id="refreshDemo">تازه‌سازی نمونه</button></div><canvas id="demoChart" style="width:100%;height:220px;display:block"></canvas><div style="font-size:11px;color:var(--muted);text-align:center;margin-top:8px">کندل‌های تصادفی آزمایشی — داده زنده نیست</div>';
-  const canvas=document.getElementById('demoChart'), ctx=canvas.getContext('2d');
-  function draw(){
-    const rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
-    canvas.width=Math.max(300,rect.width)*dpr; canvas.height=220*dpr;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=canvas.width/dpr,h=220, pad=12;
-    const min=Math.min(...candles.map(c=>c.low)), max=Math.max(...candles.map(c=>c.high)), span=max-min||1;
-    ctx.clearRect(0,0,w,h);
-    ctx.strokeStyle='#24344b';ctx.lineWidth=1;
-    for(let i=0;i<5;i++){const y=pad+(h-2*pad)*i/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
-    const step=(w-2*pad)/candles.length, body=Math.max(2,step*.58);
-    candles.forEach((c,i)=>{
-      const x=pad+i*step+step/2, y=v=>pad+(max-v)/span*(h-2*pad);
-      ctx.strokeStyle=c.close>=c.open?'#32d296':'#ff6b78';ctx.fillStyle=ctx.strokeStyle;
-      ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
-      const top=y(Math.max(c.open,c.close)), bottom=y(Math.min(c.open,c.close));
-      ctx.fillRect(x-body/2,top,body,Math.max(1,bottom-top));
+  }
+
+  function draw() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.max(280, rect.width);
+    const height = 220;
+    canvas.width = width * dpr; canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = '#24344b'; ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const y = 10 + (height - 20) * i / 4;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+    }
+    if (!candles.length) {
+      ctx.fillStyle = '#91a4bd'; ctx.textAlign = 'center';
+      ctx.fillText('داده واقعی در انتظار اتصال API', width / 2, height / 2);
+      return;
+    }
+    const min = Math.min(...candles.map(c => Number(c.low)));
+    const max = Math.max(...candles.map(c => Number(c.high)));
+    const span = max - min || 1;
+    const pad = 8, step = (width - 2 * pad) / candles.length, body = Math.max(2, step * .58);
+    const y = value => 10 + (max - value) / span * (height - 20);
+    candles.forEach((c, i) => {
+      const open = Number(c.open), close = Number(c.close), high = Number(c.high), low = Number(c.low);
+      const x = pad + i * step + step / 2;
+      ctx.strokeStyle = ctx.fillStyle = close >= open ? '#32d296' : '#ff6b78';
+      ctx.beginPath(); ctx.moveTo(x, y(high)); ctx.lineTo(x, y(low)); ctx.stroke();
+      const top = y(Math.max(open, close)), bottom = y(Math.min(open, close));
+      ctx.fillRect(x - body / 2, top, body, Math.max(1, bottom - top));
     });
   }
-  host.querySelectorAll('[data-tf]').forEach(btn=>btn.addEventListener('click',()=>{tf=btn.dataset.tf;host.querySelectorAll('[data-tf]').forEach(b=>b.style.borderColor=b===btn?'var(--accent)':'var(--line)');makeData();draw();}));
-  document.getElementById('refreshDemo').addEventListener('click',()=>{makeData();draw();});
-  window.addEventListener('resize',draw);
-  makeData();draw();
+
+  $('settingsBtn').addEventListener('click', () => {
+    const entered = prompt('آدرس پایه API (مثلاً http://IP-VPS:8000). خالی کردن آن اتصال را غیرفعال می‌کند:', apiBase);
+    if (entered === null) return;
+    apiBase = entered.trim().replace(/\/$/, '');
+    if (apiBase) localStorage.setItem('arvanApiBase', apiBase);
+    else localStorage.removeItem('arvanApiBase');
+    refresh();
+  });
+  $('refreshBtn').addEventListener('click', refresh);
+  host.querySelectorAll('[data-tf]').forEach(button => button.addEventListener('click', () => {
+    timeframe = button.dataset.tf;
+    $('tfValue').textContent = timeframe;
+    host.querySelectorAll('[data-tf]').forEach(b => b.style.borderColor = b === button ? 'var(--accent)' : 'var(--line)');
+    refresh();
+  }));
+  window.addEventListener('resize', draw);
+  showOffline(apiBase ? 'منتظر اتصال API' : 'API تنظیم نشده');
 })();
