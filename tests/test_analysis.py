@@ -1,0 +1,41 @@
+import unittest
+from backend.analysis import analyze, ema, rsi, atr
+
+def sample_rows(n=100):
+    rows=[]
+    price=2000.0
+    for i in range(n):
+        op=price
+        cl=price+0.25
+        rows.append({"time":f"2026-01-01T00:{i%60:02d}:00+00:00","open":op,"high":cl+0.1,"low":op-0.1,"close":cl})
+        price=cl
+    return rows
+
+class AnalysisTests(unittest.TestCase):
+    def test_ema_returns_none_when_insufficient(self):
+        self.assertIsNone(ema([1,2,3], 5))
+
+    def test_rsi_is_bounded(self):
+        value=rsi([float(i) for i in range(40)])
+        self.assertGreaterEqual(value,0)
+        self.assertLessEqual(value,100)
+
+    def test_atr_positive_for_valid_rows(self):
+        value=atr(sample_rows())
+        self.assertIsNotNone(value)
+        self.assertGreater(value,0)
+
+    def test_analysis_shape(self):
+        result=analyze(sample_rows())
+        self.assertEqual(result["status"],"ok")
+        self.assertIn(result["signal"],["BUY_BIAS","SELL_BIAS","WAIT"])
+        self.assertIn("indicators",result)
+        self.assertIn("disclaimer",result)
+
+    def test_insufficient_data_waits(self):
+        result=analyze(sample_rows(30))
+        self.assertEqual(result["signal"],"WAIT")
+        self.assertEqual(result["status"],"insufficient_data")
+
+if __name__ == "__main__":
+    unittest.main()
