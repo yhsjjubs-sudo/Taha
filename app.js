@@ -14,6 +14,13 @@
 
   function message(text) { $('chartMessage').textContent = text; }
 
+  function formatUtc(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return date.toISOString().replace('T', ' ').slice(0, 19);
+  }
+
   function isValidCandle(c) {
     if (!c || typeof c !== 'object') return false;
     const values = ['open', 'high', 'low', 'close'].map(key => Number(c[key]));
@@ -78,7 +85,7 @@
       $('symbol').textContent = latest.symbol || 'XAUUSD';
       $('price').textContent = Number(latest.bid).toFixed(2);
       $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
-      $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
+      $('quoteTime').textContent = formatUtc(latest.time);
       $('dashboardUpdate').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19);
       $('apiLatency').textContent = Math.round(performance.now() - requestStartedAt);
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
