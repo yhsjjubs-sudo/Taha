@@ -3,7 +3,9 @@ from math import isfinite
 
 
 def ema(values, period):
-    if period <= 0 or len(values) < period:
+    if not isinstance(period, int) or isinstance(period, bool) or period <= 0:
+        return None
+    if not isinstance(values, (list, tuple)) or len(values) < period:
         return None
     try:
         if not all(isfinite(float(value)) for value in values):
@@ -19,7 +21,9 @@ def ema(values, period):
 
 
 def rsi(values, period=14):
-    if period <= 0 or len(values) <= period:
+    if not isinstance(period, int) or isinstance(period, bool) or period <= 0:
+        return None
+    if not isinstance(values, (list, tuple)) or len(values) <= period:
         return None
     try:
         if not all(isfinite(float(value)) for value in values):
@@ -43,7 +47,9 @@ def rsi(values, period=14):
 
 
 def atr(rows, period=14):
-    if period <= 0 or len(rows) <= period:
+    if not isinstance(period, int) or isinstance(period, bool) or period <= 0:
+        return None
+    if not isinstance(rows, (list, tuple)) or len(rows) <= period:
         return None
     if not _valid_ohlc(rows):
         return None
