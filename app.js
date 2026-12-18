@@ -61,6 +61,7 @@
       $('price').textContent = Number(latest.bid).toFixed(2);
       $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
       $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
+      $('dashboardUpdate').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19);
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
       const spread = Number(latest.ask) - Number(latest.bid);
       $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
