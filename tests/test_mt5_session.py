@@ -44,6 +44,22 @@ class MT5SessionTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 503)
         shutdown.assert_not_called()
 
+    @patch.object(main.mt5, "shutdown")
+    @patch.object(main.mt5, "symbol_info_tick", return_value=SimpleNamespace(time=1767225600, bid=2000.0, ask=2000.2))
+    @patch.object(main.mt5, "symbol_select", return_value=True)
+    @patch.object(main.mt5, "initialize", return_value=True)
+    def test_latest_initializes_exactly_once_and_closes(
+        self, initialize, symbol_select, symbol_info_tick, shutdown
+    ):
+        result = main.latest()
+
+        self.assertEqual(result["symbol"], "XAUUSD")
+        self.assertEqual(result["bid"], 2000.0)
+        initialize.assert_called_once_with()
+        symbol_select.assert_called_once_with("XAUUSD", True)
+        symbol_info_tick.assert_called_once_with("XAUUSD")
+        shutdown.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()
