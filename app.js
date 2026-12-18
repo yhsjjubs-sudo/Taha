@@ -20,6 +20,7 @@
     button.style.opacity = active ? '.65' : '1';
   }
   function showOffline(reason) {
+    $('dashboardUpdate').textContent = 'ناموفق · ' + new Date().toISOString().replace('T', ' ').slice(0, 19);
     $('connection').textContent = 'قطع';
     $('connection').style.color = 'var(--red)';
     $('connectionDetail').textContent = reason || 'اتصال برقرار نشد';
