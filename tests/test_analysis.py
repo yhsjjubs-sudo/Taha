@@ -77,6 +77,15 @@ class AnalysisTests(unittest.TestCase):
         self.assertIsNotNone(value)
         self.assertGreater(value, 0)
 
+    def test_atr_rejects_overflowing_true_range(self):
+        rows = sample_rows(20)
+        rows[0]["close"] = -1e308
+        rows[1]["high"] = 1e308
+        rows[1]["open"] = 1e308
+        rows[1]["close"] = 1e308
+        rows[1]["low"] = 1e308
+        self.assertIsNone(atr(rows, 14))
+
     def test_atr_returns_none_when_insufficient(self):
         self.assertIsNone(atr(sample_rows(14), 14))
 
