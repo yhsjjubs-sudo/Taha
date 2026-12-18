@@ -21,7 +21,7 @@ Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 - `GET /health` — terminal connection status
 - `GET /latest?symbol=XAUUSD` — latest bid/ask tick
 - `GET /symbol?symbol=XAUUSD` — symbol metadata
-- `GET /candles?symbol=XAUUSD&timeframe=M5&count=300` — candle history (M5, M15, H1)
+- `GET /candles?symbol=XAUUSD&timeframe=M5&count=300` — candle history (M5, M15, H1)\n- `GET /analysis?symbol=XAUUSD&timeframe=M5&count=300` — EMA20/EMA50, RSI14, ATR14 and rule-based directional bias (`BUY_BIAS`, `SELL_BIAS`, or `WAIT`). This is informational only, not a validated trading signal.
 
 ## Security
 Default bind address is loopback (127.0.0.1). Do not expose this service directly to the public internet. If a browser frontend needs cross-origin access, configure `ARVAN_ALLOWED_ORIGINS` with exact trusted origins. This API is read-only and demo testing is recommended.
