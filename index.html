@@ -31,8 +31,4 @@ button{border:1px solid var(--line);background:#1b2c43;color:var(--text);border-
 <div class="card"><div class="heading">تحلیل و سیگنال نمونه</div><div class="signal"><div class="label">وضعیت سیگنال</div><strong>WAIT · منتظر تأیید</strong><p style="font-size:12px;line-height:1.8;color:var(--muted)">این سیگنال ساختگی است؛ برای معامله استفاده نشود.</p></div><div class="rows"><div class="row"><span>روند</span><b>نامشخص</b></div><div class="row"><span>قدرت سیگنال</span><b>—</b></div><div class="row"><span>مدیریت ریسک</span><b>فعال‌نشده</b></div><div class="row"><span>ارسال سفارش</span><b style="color:var(--red)">غیرفعال</b></div></div></div>
 </section>
 <div class="notice">هشدار ریسک: این نسخه صرفاً یک نمونهٔ رابط کاربری است. داده‌ها و سیگنال‌ها واقعی نیستند، به بروکر متصل نیست و سفارش خرید یا فروش ارسال نمی‌کند. قبل از هر استفادهٔ مالی باید اتصال داده، آزمون و کنترل ریسک به‌صورت مستقل تکمیل شود.</div>
-</main><script>
-// Small UI-only demo animation; it is not a market feed.
-const el=document.getElementById('price');let p=2650;
-setInterval(()=>{p+=(Math.random()-.5)*.8;el.textContent=p.toFixed(2)},3000);
-</script></body></html>
+</main><script src="app.js" defer></script></body></html>
