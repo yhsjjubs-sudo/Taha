@@ -40,6 +40,16 @@ class AnalysisTests(unittest.TestCase):
     def test_rsi_all_gains_returns_100(self):
         self.assertEqual(rsi([float(i) for i in range(20)], 14), 100.0)
 
+    def test_rsi_all_losses_returns_zero(self):
+        self.assertEqual(rsi([float(20 - i) for i in range(20)], 14), 0.0)
+
+    def test_analysis_rejects_non_finite_open(self):
+        rows = sample_rows(60)
+        rows[-1]["open"] = float("inf")
+        result = analyze(rows)
+        self.assertEqual(result["status"], "invalid_data")
+        self.assertEqual(result["signal"], "WAIT")
+
     def test_atr_positive_for_valid_rows(self):
         value = atr(sample_rows())
         self.assertIsNotNone(value)
