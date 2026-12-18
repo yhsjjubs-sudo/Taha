@@ -20,6 +20,7 @@
     $('modeBadge').textContent = '● حالت DEMO / آفلاین';
     $('price').textContent = '—';
     $('quoteTime').textContent = '—';
+    $('tickAge').textContent = '—';
     $('atrPercent').textContent = '—';
     $('ask').textContent = 'Ask: —';
     $('signal').textContent = 'WAIT · بدون داده';
@@ -57,6 +58,7 @@
       $('modeBadge').textContent = '● داده MT5 · فقط خواندنی';
       $('symbol').textContent = latest.symbol || 'XAUUSD';
       $('price').textContent = Number(latest.bid).toFixed(2);
+      $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
       $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
       $('tfValue').textContent = timeframe;
