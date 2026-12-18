@@ -30,6 +30,15 @@ class AnalysisTests(unittest.TestCase):
         self.assertIsNone(ema([1, 2, 3], 0))
 
 
+    def test_ema_rejects_bool_period(self):
+        self.assertIsNone(ema([1, 2, 3], True))
+
+    def test_rsi_rejects_float_period(self):
+        self.assertIsNone(rsi([1, 2, 3], 1.5))
+
+    def test_atr_rejects_bool_period(self):
+        self.assertIsNone(atr(sample_rows(20), True))
+
     def test_ema_accepts_numeric_strings(self):
         self.assertAlmostEqual(ema(["1", "2", "3"], 2), 2.6666666667)
 
