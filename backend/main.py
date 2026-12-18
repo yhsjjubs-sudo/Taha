@@ -10,7 +10,7 @@ import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from backend.analysis import analyze
+from backend.analysis import analyze, combine_timeframes
 from backend.diagnostics import freshness_label
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
@@ -171,6 +171,40 @@ def analysis(
         "low": float(row["low"]), "close": float(row["close"]),
     } for row in rates]
     return {"symbol": symbol, "timeframe": timeframe, **analyze(rows), **response_meta()}
+
+
+@app.get("/multi-analysis")
+@terminal_session
+def multi_analysis(
+    symbol: str = Query("XAUUSD", min_length=1, max_length=32),
+    count: int = Query(300, ge=60, le=2000),
+):
+    """Compare M5, M15, and H1 biases; missing or conflicting data returns WAIT."""
+    if not mt5.symbol_select(symbol, True):
+        raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
+
+    analyses = {}
+    for timeframe in ("M5", "M15", "H1"):
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
+        if rates is None or len(rates) < 60:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Insufficient {timeframe} candle data for multi-timeframe analysis",
+            )
+        rows = [{
+            "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
+            "open": float(row["open"]), "high": float(row["high"]),
+            "low": float(row["low"]), "close": float(row["close"]),
+        } for row in rates]
+        analyses[timeframe] = {"timeframe": timeframe, **analyze(rows)}
+
+    combined = combine_timeframes(analyses)
+    return {
+        "symbol": symbol,
+        "timeframes": analyses,
+        "combined": combined,
+        **response_meta(),
+    }
 
 
 @app.get("/latest")
