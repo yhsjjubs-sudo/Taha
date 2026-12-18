@@ -21,6 +21,7 @@
     $('price').textContent = '—';
     $('quoteTime').textContent = '—';
     $('tickAge').textContent = '—';
+    $('spreadValue').textContent = '—';
     $('atrPercent').textContent = '—';
     $('ask').textContent = 'Ask: —';
     $('signal').textContent = 'WAIT · بدون داده';
@@ -61,6 +62,8 @@
       $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
       $('quoteTime').textContent = latest.time ? new Date(latest.time).toISOString().replace('T', ' ').slice(0, 19) : '—';
       $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
+      const spread = Number(latest.ask) - Number(latest.bid);
+      $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
       $('tfValue').textContent = timeframe;
       candles = Array.isArray(candleData.candles) ? candleData.candles : [];
       draw();
