@@ -55,7 +55,8 @@ class AnalysisTests(unittest.TestCase):
         self.assertIn("indicators", result)
         self.assertIn("atr_percent_of_price", result["indicators"])
         self.assertGreater(result["indicators"]["atr_percent_of_price"], 0)
-        self.assertIn("descriptive volatility context", result["disclaimer"])
+        self.assertIn(result["score_strength"], ["bullish_bias", "bearish_bias", "neutral_or_mixed"])
+        self.assertIn("not a probability", result["disclaimer"])
         self.assertIn("disclaimer", result)
 
     def test_insufficient_data_waits(self):
