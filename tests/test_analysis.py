@@ -77,6 +77,16 @@ class AnalysisTests(unittest.TestCase):
         rows[-1]["low"] = float("nan")
         self.assertIsNone(atr(rows, 14))
 
+
+    def test_analysis_normalizes_numeric_string_ohlc(self):
+        rows = sample_rows(60)
+        for row in rows:
+            for field in ("open", "high", "low", "close"):
+                row[field] = str(row[field])
+        result = analyze(rows)
+        self.assertEqual(result["status"], "ok")
+        self.assertIn(result["signal"], ["BUY_BIAS", "SELL_BIAS", "WAIT"])
+
     def test_analysis_shape_and_atr_percent(self):
         result = analyze(sample_rows())
         self.assertEqual(result["status"], "ok")
