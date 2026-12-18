@@ -10,7 +10,7 @@ def ema(values, period):
     try:
         if not all(isfinite(float(value)) for value in values):
             return None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     values = [float(value) for value in values]
     alpha = 2.0 / (period + 1.0)
@@ -76,7 +76,7 @@ def _valid_ohlc(rows):
                 return False
             if high < max(op, close) or low > min(op, close) or high < low:
                 return False
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return False
     return True
 
