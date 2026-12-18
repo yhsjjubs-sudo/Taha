@@ -4,12 +4,21 @@ import os
 
 import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware\nfrom backend.analysis import analyze
+from fastapi.middleware.cors import CORSMiddleware
+from backend.analysis import analyze
 
-app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.0")
+app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.1")
 
 # Configure allowed web origins through ARVAN_ALLOWED_ORIGINS (comma-separated).
-origins = [x.strip() for x in os.getenv("ARVAN_ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if x.strip()]
+# Keep the bridge bound to localhost unless a secure, authenticated deployment is configured.
+origins = [
+    x.strip()
+    for x in os.getenv(
+        "ARVAN_ALLOWED_ORIGINS",
+        "http://localhost:8000,http://127.0.0.1:8000",
+    ).split(",")
+    if x.strip()
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -24,27 +33,36 @@ TIMEFRAMES = {
     "H1": mt5.TIMEFRAME_H1,
 }
 
+
 def connect_terminal():
     if not mt5.initialize():
-        raise HTTPException(status_code=503, detail=f"MT5 initialize failed: {mt5.last_error()}")
+        raise HTTPException(
+            status_code=503,
+            detail=f"MT5 initialize failed: {mt5.last_error()}",
+        )
+
 
 @app.get("/")
 def root():
     return {"name": "ARVAN AI MT5 Bridge", "mode": "read-only", "orders_enabled": False}
 
+
 @app.get("/health")
 def health():
     ok = mt5.initialize()
     if not ok:
-        return {"connected": False, "error": str(mt5.last_error())}
+        return {"connected": False, "error": str(mt5.last_error()), "orders_enabled": False}
     info = mt5.terminal_info()
     account = mt5.account_info()
-    return {
+    result = {
         "connected": info is not None and bool(info.connected),
         "terminal": info.name if info else None,
         "account_logged_in": account is not None,
         "orders_enabled": False,
     }
+    mt5.shutdown()
+    return result
+
 
 @app.get("/symbol")
 def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
@@ -67,6 +85,7 @@ def symbol_info(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
     }
     mt5.shutdown()
     return result
+
 
 @app.get("/candles")
 def candles(
@@ -102,6 +121,7 @@ def candles(
     mt5.shutdown()
     return {"symbol": symbol, "timeframe": timeframe, "count": len(items), "candles": items}
 
+
 @app.get("/analysis")
 def analysis(
     symbol: str = Query("XAUUSD", min_length=1, max_length=32),
@@ -131,8 +151,8 @@ def analysis(
             "close": float(row["close"]),
         })
     mt5.shutdown()
-    # MT5 rates are chronologically ordered; the analysis uses that order.
     return {"symbol": symbol, "timeframe": timeframe, **analyze(rows)}
+
 
 @app.get("/latest")
 def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
@@ -144,6 +164,11 @@ def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
     if tick is None:
         mt5.shutdown()
         raise HTTPException(status_code=503, detail="No tick data")
-    result = {"symbol": symbol, "time": datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat(), "bid": float(tick.bid), "ask": float(tick.ask)}
+    result = {
+        "symbol": symbol,
+        "time": datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat(),
+        "bid": float(tick.bid),
+        "ask": float(tick.ask),
+    }
     mt5.shutdown()
     return result
