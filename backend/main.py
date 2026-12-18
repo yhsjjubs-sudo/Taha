@@ -7,8 +7,9 @@ import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from backend.analysis import analyze
+from backend.diagnostics import freshness_label
 
-app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.2")
+app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
 
 origins = [
     x.strip()
@@ -159,11 +160,13 @@ def latest(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
         mt5.shutdown()
         raise HTTPException(status_code=503, detail="No tick data")
     timestamp = datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat()
+    age = round(tick_age_seconds(tick.time), 2)
     result = {
         "symbol": symbol,
         "time": timestamp,
         "bid": float(tick.bid), "ask": float(tick.ask),
-        "tick_age_seconds": round(tick_age_seconds(tick.time), 2),
+        "tick_age_seconds": age,
+        "tick_freshness": freshness_label(age),
         **response_meta(),
     }
     mt5.shutdown()
