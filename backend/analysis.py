@@ -41,6 +41,8 @@ def rsi(values, period=14):
     gains, losses = [], []
     for i in range(1, len(values)):
         delta = values[i] - values[i - 1]
+        if not isfinite(delta):
+            return None
         gains.append(max(delta, 0.0))
         losses.append(max(-delta, 0.0))
     try:
@@ -53,6 +55,8 @@ def rsi(values, period=14):
     for gain, loss in zip(gains[period:], losses[period:]):
         avg_gain = (avg_gain * (period - 1) + gain) / period
         avg_loss = (avg_loss * (period - 1) + loss) / period
+        if not isfinite(avg_gain) or not isfinite(avg_loss):
+            return None
     if avg_loss == 0:
         return 100.0 if avg_gain else 50.0
     result = 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
