@@ -4,6 +4,7 @@ from functools import wraps
 import os
 import secrets
 import time
+from threading import Lock
 
 import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -48,6 +49,9 @@ app.add_middleware(
 
 TIMEFRAMES = {"M5": mt5.TIMEFRAME_M5, "M15": mt5.TIMEFRAME_M15, "H1": mt5.TIMEFRAME_H1}
 
+# MT5 uses one terminal connection per process; serialize API sessions.
+MT5_LOCK = Lock()
+
 
 def connect_terminal():
     if not mt5.initialize():
@@ -58,11 +62,12 @@ def terminal_session(endpoint):
     """Ensure every initialized MT5 session is closed, including on exceptions."""
     @wraps(endpoint)
     def wrapped(*args, **kwargs):
-        connect_terminal()
-        try:
-            return endpoint(*args, **kwargs)
-        finally:
-            mt5.shutdown()
+        with MT5_LOCK:
+            connect_terminal()
+            try:
+                return endpoint(*args, **kwargs)
+            finally:
+                mt5.shutdown()
     return wrapped
 
 
