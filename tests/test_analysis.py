@@ -1,5 +1,5 @@
 import unittest
-from backend.analysis import analyze, ema, rsi, atr
+from backend.analysis import analyze, ema, rsi, atr, combine_timeframes
 
 
 def sample_rows(n=100):
@@ -160,6 +160,40 @@ class AnalysisTests(unittest.TestCase):
         rows = sample_rows(60)
         rows[-1]["high"] = float("inf")
         self.assertEqual(analyze(rows)["status"], "invalid_data")
+
+
+class MultiTimeframeTests(unittest.TestCase):
+    def make_set(self, m5, m15, h1):
+        return {
+            "M5": {"status": "ok", "signal": m5},
+            "M15": {"status": "ok", "signal": m15},
+            "H1": {"status": "ok", "signal": h1},
+        }
+
+    def test_all_timeframes_aligned_bullish(self):
+        result = combine_timeframes(self.make_set("BUY_BIAS", "BUY_BIAS", "BUY_BIAS"))
+        self.assertEqual(result["signal"], "BUY_BIAS")
+        self.assertEqual(result["alignment"], "aligned_bullish")
+
+    def test_m5_conflict_forces_wait(self):
+        result = combine_timeframes(self.make_set("SELL_BIAS", "BUY_BIAS", "BUY_BIAS"))
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["alignment"], "conflict")
+
+    def test_higher_timeframes_disagree_forces_wait(self):
+        result = combine_timeframes(self.make_set("BUY_BIAS", "BUY_BIAS", "SELL_BIAS"))
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["alignment"], "higher_timeframe_conflict")
+
+    def test_missing_timeframe_forces_wait(self):
+        result = combine_timeframes({"M5": {"status": "ok", "signal": "BUY_BIAS"}})
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["status"], "incomplete_data")
+
+    def test_higher_timeframes_without_m5_confirmation_forces_wait(self):
+        result = combine_timeframes(self.make_set("WAIT", "SELL_BIAS", "SELL_BIAS"))
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["alignment"], "higher_timeframes_bearish")
 
 
 if __name__ == "__main__":
