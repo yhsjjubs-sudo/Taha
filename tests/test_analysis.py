@@ -26,6 +26,9 @@ class AnalysisTests(unittest.TestCase):
     def test_ema_seeded_with_simple_average(self):
         self.assertAlmostEqual(ema([1, 2, 3, 4], 3), 3.0)
 
+    def test_ema_rejects_non_positive_period(self):
+        self.assertIsNone(ema([1, 2, 3], 0))
+
     def test_rsi_is_bounded(self):
         value = rsi([float(i) for i in range(40)])
         self.assertGreaterEqual(value, 0)
@@ -64,6 +67,21 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(result["status"], "invalid_data")
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["score"], 0)
+
+    def test_missing_ohlc_field_is_rejected(self):
+        rows = sample_rows(60)
+        del rows[-1]["open"]
+        self.assertEqual(analyze(rows)["status"], "invalid_data")
+
+    def test_inconsistent_candle_range_is_rejected(self):
+        rows = sample_rows(60)
+        rows[-1]["high"] = rows[-1]["close"] - 1
+        self.assertEqual(analyze(rows)["status"], "invalid_data")
+
+    def test_non_finite_high_is_rejected(self):
+        rows = sample_rows(60)
+        rows[-1]["high"] = float("inf")
+        self.assertEqual(analyze(rows)["status"], "invalid_data")
 
 
 if __name__ == "__main__":
