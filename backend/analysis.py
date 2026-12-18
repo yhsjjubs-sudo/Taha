@@ -98,7 +98,13 @@ def analyze(rows):
     if not _valid_ohlc(rows):
         return {"status": "invalid_data", "signal": "WAIT", "score": 0}
 
-    closes = [float(row["close"]) for row in rows]
+    # Normalize candle values once so numeric strings do not break comparisons.
+    rows = [
+        {**row, "open": float(row["open"]), "high": float(row["high"]),
+         "low": float(row["low"]), "close": float(row["close"])}
+        for row in rows
+    ]
+    closes = [row["close"] for row in rows]
     e20, e50 = ema(closes, 20), ema(closes, 50)
     r = rsi(closes, 14)
     volatility = atr(rows, 14)
