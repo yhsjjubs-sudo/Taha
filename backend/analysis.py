@@ -79,11 +79,14 @@ def atr(rows, period=14):
     trs = []
     for i in range(1, len(rows)):
         cur, prev = rows[i], rows[i - 1]
-        trs.append(max(
+        true_range = max(
             cur["high"] - cur["low"],
             abs(cur["high"] - prev["close"]),
             abs(cur["low"] - prev["close"]),
-        ))
+        )
+        if not isfinite(true_range):
+            return None
+        trs.append(true_range)
     try:
         result = sum(trs[-period:]) / period
     except OverflowError:
