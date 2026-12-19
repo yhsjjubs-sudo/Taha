@@ -27,13 +27,13 @@ def audit_csv(path, expected_minutes=5):
                 raise ValueError(f"Inconsistent OHLC at CSV line {line}")
             try:
                 stamp = datetime.fromisoformat(raw["time"].replace("Z", "+00:00"))
-            except (ValueError, TypeError) as exc:
+            except (ValueError, TypeError, AttributeError) as exc:
                 raise ValueError(f"Invalid ISO timestamp at CSV line {line}") from exc
             row = {"time": stamp, **values}
             if raw.get("spread") not in (None, ""):
                 try:
                     spread = float(raw["spread"])
-                except ValueError as exc:
+                except (TypeError, ValueError) as exc:
                     raise ValueError(f"Invalid spread at CSV line {line}") from exc
                 if not math.isfinite(spread) or spread < 0:
                     raise ValueError(f"Invalid spread at CSV line {line}")
@@ -45,7 +45,10 @@ def audit_csv(path, expected_minutes=5):
     gaps = 0
     gap_minutes = 0
     for previous, current in zip(rows, rows[1:]):
-        delta = (current["time"] - previous["time"]).total_seconds() / 60
+        try:
+            delta = (current["time"] - previous["time"]).total_seconds() / 60
+        except TypeError as exc:
+            raise ValueError("Timestamps must consistently include or omit timezone information") from exc
         if delta == 0:
             duplicate_count += 1
         elif delta < 0:
@@ -83,7 +86,7 @@ def main():
     result = audit_csv(args.csv_path, args.interval)
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
-        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+        Path(args.output).write_text(rendered + "\\n", encoding="utf-8")
     print(rendered)
 
 
