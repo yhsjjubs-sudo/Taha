@@ -29,7 +29,7 @@ class StructureAPITests(unittest.TestCase):
     def test_structure_endpoint_returns_closed_bar_analysis(
         self, connect, symbol_select, copy_rates, shutdown
     ):
-        result = main.structure()
+        result = main.structure(symbol="XAUUSD", timeframe="M5", count=300)
 
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["timeframe"], "M5")
@@ -49,7 +49,7 @@ class StructureAPITests(unittest.TestCase):
         self, connect, symbol_select, copy_rates, shutdown
     ):
         with self.assertRaises(main.HTTPException) as raised:
-            main.structure()
+            main.structure(symbol="XAUUSD", timeframe="M5", count=300)
 
         self.assertEqual(raised.exception.status_code, 503)
         shutdown.assert_called_once_with()
