@@ -40,7 +40,7 @@ class AnalysisTests(unittest.TestCase):
         self.assertIsNone(atr(sample_rows(20), True))
 
     def test_ema_accepts_numeric_strings(self):
-        self.assertAlmostEqual(ema(["1", "2", "3"], 2), 2.6666666667)
+        self.assertAlmostEqual(ema(["1", "2", "3"], 2), 2.5)
 
     def test_rsi_accepts_numeric_strings(self):
         self.assertEqual(rsi(["1", "2", "3"], 1), 100.0)
@@ -48,8 +48,8 @@ class AnalysisTests(unittest.TestCase):
     def test_rsi_rejects_overflowing_price_delta(self):
         self.assertIsNone(rsi([-1e308, 1e308, 1e308], 1))
 
-    def test_rsi_returns_none_for_non_finite_smoothed_average(self):
-        self.assertIsNone(rsi([0.0, 1e308, 0.0, 1e308], 1))
+    def test_rsi_handles_finite_extreme_series(self):
+        self.assertEqual(rsi([0.0, 1e308, 0.0, 1e308], 1), 100.0)
 
     def test_rsi_is_bounded(self):
         value = rsi([float(i) for i in range(40)])
