@@ -104,12 +104,12 @@
       $('connectionDetail').textContent = (health.terminal || 'MT5 connected') + ' | قیمت: ' + (freshnessFa[freshness] || freshness) + ' (' + (latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds + 's') + ')';
       $('modeBadge').textContent = '● داده MT5 · فقط خواندنی';
       $('symbol').textContent = latest.symbol || 'XAUUSD';
-      $('price').textContent = Number(latest.bid).toFixed(2);
+      $('price').textContent = safeNumber(latest.bid, 2);
       $('tickAge').textContent = latest.tick_age_seconds == null ? '—' : latest.tick_age_seconds;
       $('quoteTime').textContent = formatUtc(latest.time);
       $('dashboardUpdate').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19);
       $('apiLatency').textContent = Math.round(performance.now() - requestStartedAt);
-      $('ask').textContent = 'Ask: ' + Number(latest.ask).toFixed(2);
+      $('ask').textContent = 'Ask: ' + safeNumber(latest.ask, 2);
       const spread = Number(latest.ask) - Number(latest.bid);
       $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
       $('tfValue').textContent = timeframe;
