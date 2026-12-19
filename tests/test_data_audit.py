@@ -46,6 +46,14 @@ class DataAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit_csv("unused.csv", 0)
 
+    def test_rejects_mixed_timezone_awareness(self):
+        path = self.write_csv([
+            {"time": "2026-01-01T00:00:00+00:00", "open": 10, "high": 11, "low": 9, "close": 10, "spread": 1},
+            {"time": "2026-01-01T00:05:00", "open": 10, "high": 11, "low": 9, "close": 10, "spread": 1},
+        ])
+        with self.assertRaisesRegex(ValueError, "consistently include or omit timezone"):
+            audit_csv(path, 5)
+
 
 if __name__ == "__main__":
     unittest.main()
