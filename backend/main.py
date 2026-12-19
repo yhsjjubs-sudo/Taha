@@ -10,7 +10,7 @@ import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from backend.analysis import analyze, combine_timeframes
+from backend.analysis import analyze, combine_timeframes, market_structure
 from backend.diagnostics import freshness_label
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
@@ -205,6 +205,30 @@ def multi_analysis(
         "combined": combined,
         **response_meta(),
     }
+
+
+@app.get("/structure")
+@terminal_session
+def structure(
+    symbol: str = Query("XAUUSD", min_length=1, max_length=32),
+    timeframe: str = Query("M5"),
+    count: int = Query(300, ge=60, le=2000),
+):
+    """Describe swing BOS and liquidity sweeps using closed candles only."""
+    timeframe = timeframe.upper()
+    if timeframe not in TIMEFRAMES:
+        raise HTTPException(status_code=400, detail="timeframe must be M5, M15, or H1")
+    if not mt5.symbol_select(symbol, True):
+        raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
+    rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
+    if rates is None or len(rates) < 60:
+        raise HTTPException(status_code=503, detail=f"Insufficient {timeframe} candle data for market structure")
+    rows = [{
+        "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
+        "open": float(row["open"]), "high": float(row["high"]),
+        "low": float(row["low"]), "close": float(row["close"]),
+    } for row in rates]
+    return {"symbol": symbol, "timeframe": timeframe, **market_structure(rows), **response_meta()}
 
 
 @app.get("/latest")
