@@ -5,6 +5,7 @@ import json
 import math
 from datetime import datetime
 from pathlib import Path
+from statistics import median
 
 
 def audit_csv(path, expected_minutes=5):
@@ -36,7 +37,7 @@ def audit_csv(path, expected_minutes=5):
                 except (TypeError, ValueError) as exc:
                     raise ValueError(f"Invalid spread at CSV line {line}") from exc
                 if not math.isfinite(spread) or spread < 0:
-                    raise ValueError(f"Invalid spread at CSV line {line}")
+                    raise ValueError(f"Invalid spread at CSV line {line}") from None
                 row["spread"] = spread
             rows.append(row)
 
@@ -71,7 +72,7 @@ def audit_csv(path, expected_minutes=5):
         "estimated_missing_minutes": gap_minutes,
         "spread_rows": len(spreads),
         "spread_min": min(spreads) if spreads else None,
-        "spread_median": sorted(spreads)[len(spreads)//2] if spreads else None,
+        "spread_median": median(spreads) if spreads else None,
         "spread_max": max(spreads) if spreads else None,
         "disclaimer": "Data-quality diagnostics only. Gaps may reflect market closures; this report does not validate strategy performance or place orders.",
     }
@@ -86,7 +87,7 @@ def main():
     result = audit_csv(args.csv_path, args.interval)
     rendered = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
-        Path(args.output).write_text(rendered + "\\n", encoding="utf-8")
+        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
 
 
