@@ -1,5 +1,5 @@
 import unittest
-from backend.analysis import analyze, ema, rsi, atr, combine_timeframes
+from backend.analysis import analyze, ema, rsi, atr, combine_timeframes, market_structure
 
 
 def sample_rows(n=100):
@@ -194,6 +194,34 @@ class MultiTimeframeTests(unittest.TestCase):
         result = combine_timeframes(self.make_set("WAIT", "SELL_BIAS", "SELL_BIAS"))
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["alignment"], "higher_timeframes_bearish")
+
+
+class MarketStructureTests(unittest.TestCase):
+    def test_structure_returns_wait_for_insufficient_data(self):
+        result = market_structure(sample_rows(20))
+        self.assertEqual(result["status"], "insufficient_data")
+        self.assertEqual(result["signal"], "WAIT")
+
+    def test_structure_rejects_invalid_ohlc(self):
+        rows = sample_rows(80)
+        rows[-1]["high"] = float("nan")
+        result = market_structure(rows)
+        self.assertEqual(result["status"], "invalid_data")
+
+    def test_structure_output_has_heuristic_disclaimer(self):
+        result = market_structure(sample_rows(100))
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("not validated", result["method"])
+        self.assertIn("No orders", result["disclaimer"])
+
+    def test_structure_does_not_use_forming_last_candle(self):
+        rows = sample_rows(100)
+        rows[-1]["high"] = 1e9
+        rows[-1]["low"] = 1e9
+        rows[-1]["open"] = 1e9
+        rows[-1]["close"] = 1e9
+        result = market_structure(rows)
+        self.assertNotEqual(result.get("closed_candle_time"), rows[-1].get("time"))
 
 
 if __name__ == "__main__":
