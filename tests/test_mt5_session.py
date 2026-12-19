@@ -39,7 +39,7 @@ class MT5SessionTests(unittest.TestCase):
         self, last_error, initialize, shutdown
     ):
         with self.assertRaises(main.HTTPException) as raised:
-            main.latest()
+            main.latest(symbol="XAUUSD")
 
         self.assertEqual(raised.exception.status_code, 503)
         shutdown.assert_not_called()
