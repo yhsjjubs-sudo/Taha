@@ -180,10 +180,22 @@
     });
   }
 
+  function normalizeApiBase(value) {
+    const trimmed = value.trim();
+    if (!trimmed) return '';
+    let parsed;
+    try { parsed = new URL(trimmed); } catch (_) { throw new Error('آدرس API معتبر نیست.'); }
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      throw new Error('آدرس API باید HTTP/HTTPS معتبر باشد و اطلاعات ورود، query یا fragment نداشته باشد.');
+    }
+    return parsed.href.replace(/\\/$/, '');
+  }
+
   $('settingsBtn').addEventListener('click', () => {
     const entered = prompt('آدرس پایه API (مثلاً http://IP-VPS:8000). خالی کردن آن اتصال را غیرفعال می‌کند:', apiBase);
     if (entered === null) return;
-    apiBase = entered.trim().replace(/\/$/, '');
+    try { apiBase = normalizeApiBase(entered); }
+    catch (error) { alert(error.message); return; }
     if (apiBase) localStorage.setItem('arvanApiBase', apiBase);
     else localStorage.removeItem('arvanApiBase');
     const enteredKey = prompt('کلید API (اگر روی سرور ARVAN_API_KEY تنظیم شده است وارد کنید؛ در غیر این صورت خالی بگذارید):', apiKey);
