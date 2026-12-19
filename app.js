@@ -188,7 +188,7 @@
     if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
       throw new Error('آدرس API باید HTTP/HTTPS معتبر باشد و اطلاعات ورود، query یا fragment نداشته باشد.');
     }
-    return parsed.href.replace(/\\/$/, '');
+    return parsed.href.replace(/\/$/, '');
   }
 
   $('settingsBtn').addEventListener('click', () => {
