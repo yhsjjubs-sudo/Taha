@@ -56,7 +56,7 @@ class MT5SessionTests(unittest.TestCase):
     def test_latest_initializes_exactly_once_and_closes(
         self, initialize, symbol_select, symbol_info_tick, shutdown
     ):
-        result = main.latest()
+        result = main.latest(symbol="XAUUSD")
 
         self.assertEqual(result["symbol"], "XAUUSD")
         self.assertEqual(result["bid"], 2000.0)
