@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from backend.analysis import analyze, combine_timeframes, market_structure, confluence_score
+from backend.health_summary import summarize_bridge_health
 from backend.diagnostics import freshness_label
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
@@ -87,17 +88,39 @@ def root():
 
 @app.get("/health")
 @terminal_session
-def health():
+def health(symbol: str = Query("XAUUSD", min_length=1, max_length=32)):
+    """Report terminal/account status and live tick freshness without trading."""
     info = mt5.terminal_info()
     account = mt5.account_info()
-    result = {
-        "connected": info is not None and bool(info.connected),
+    connected = info is not None and bool(info.connected)
+    logged_in = account is not None
+
+    tick_age = None
+    tick_time = None
+    tick_freshness = "unknown"
+    if mt5.symbol_select(symbol, True):
+        tick = mt5.symbol_info_tick(symbol)
+        if tick is not None:
+            tick_age = round(tick_age_seconds(tick.time), 2)
+            tick_time = datetime.fromtimestamp(tick.time, tz=timezone.utc).isoformat()
+            tick_freshness = freshness_label(tick_age)
+
+    diagnostic = summarize_bridge_health({
+        "connected": connected,
+        "account_logged_in": logged_in,
+        "tick_age_seconds": tick_age,
+    })
+    return {
+        "connected": connected,
         "terminal": info.name if info else None,
-        "account_logged_in": account is not None,
+        "account_logged_in": logged_in,
+        "symbol": symbol,
+        "tick_time": tick_time,
+        "tick_age_seconds": tick_age,
+        "tick_freshness": tick_freshness,
+        "diagnostics": diagnostic,
         **response_meta(),
     }
-    return result
-
 
 @app.get("/symbol")
 @terminal_session
