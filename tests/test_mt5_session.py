@@ -6,18 +6,23 @@ from backend import main
 
 
 class MT5SessionTests(unittest.TestCase):
-    @patch.object(main.mt5, "shutdown")
-    @patch.object(main.mt5, "account_info", return_value=object())
-    @patch.object(main.mt5, "terminal_info", return_value=SimpleNamespace(connected=True, name="Test terminal"))
-    @patch.object(main.mt5, "initialize", return_value=True)
-    def test_health_closes_session_after_success(
-        self, initialize, terminal_info, account_info, shutdown
-    ):
-        result = main.health()
+    def test_health_closes_session_after_success(self):
+        with patch.object(main.mt5, "shutdown") as shutdown, \
+             patch.object(main.mt5, "account_info", return_value=object()), \
+             patch.object(main.mt5, "terminal_info", return_value=SimpleNamespace(connected=True, name="Test terminal")), \
+             patch.object(main.mt5, "symbol_select", return_value=True) as symbol_select, \
+             patch.object(main.mt5, "symbol_info_tick", return_value=SimpleNamespace(time=1767225600, bid=2000.0, ask=2000.2)), \
+             patch.object(main, "tick_age_seconds", return_value=4.0), \
+             patch.object(main.mt5, "initialize", return_value=True) as initialize:
+            result = main.health(symbol="XAUUSD")
 
         self.assertTrue(result["connected"])
         self.assertTrue(result["account_logged_in"])
+        self.assertEqual(result["tick_age_seconds"], 4.0)
+        self.assertEqual(result["diagnostics"]["status"], "healthy")
+        self.assertFalse(result["orders_enabled"])
         initialize.assert_called_once_with()
+        symbol_select.assert_called_once_with("XAUUSD", True)
         shutdown.assert_called_once_with()
 
     @patch.object(main.mt5, "shutdown")
