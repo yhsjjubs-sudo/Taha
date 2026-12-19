@@ -29,7 +29,7 @@ class MultiTimeframeAPITests(unittest.TestCase):
     def test_multi_analysis_reads_all_timeframes_and_closes_session(
         self, connect, symbol_select, copy_rates, shutdown
     ):
-        result = main.multi_analysis()
+        result = main.multi_analysis(symbol="XAUUSD", count=300)
 
         self.assertEqual(set(result["timeframes"]), {"M5", "M15", "H1"})
         self.assertEqual(copy_rates.call_count, 3)
