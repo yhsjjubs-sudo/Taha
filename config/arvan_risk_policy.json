@@ -1,0 +1,27 @@
+<escape>{
+  "schema_version": 1,
+  "mode": "research_only",
+  "description": "ARVAN AI informational risk guardrail settings; no broker execution.",
+  "position_sizing": {
+    "enabled_for_calculation": true,
+    "risk_percent_per_idea": 0.5,
+    "max_volume_lots": 1.0,
+    "round_volume_down": true,
+    "never_force_minimum_volume": true
+  },
+  "drawdown_monitoring": {
+    "max_drawdown_percent_from_peak": 5.0,
+    "daily_loss_limit_percent_from_day_start": 2.0,
+    "report_limit_reached": true
+  },
+  "execution": {
+    "send_orders": false,
+    "modify_orders": false,
+    "close_orders": false
+  },
+  "notes": [
+    "Percentages are example settings, not personalized financial advice.",
+    "This file is configuration for analysis/reporting only.",
+    "Broker costs, slippage, gaps, and changing tick values are not modeled."
+  ]
+}</escape>
