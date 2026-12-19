@@ -1,0 +1,51 @@
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+from tools.arvan_data_audit import audit_csv
+
+
+class DataAuditTests(unittest.TestCase):
+    def write_csv(self, rows):
+        temp = tempfile.NamedTemporaryFile(mode="w", suffix=".csv", newline="", encoding="utf-8", delete=False)
+        writer = csv.DictWriter(temp, fieldnames=["time", "open", "high", "low", "close", "spread"])
+        writer.writeheader()
+        writer.writerows(rows)
+        temp.close()
+        self.addCleanup(lambda: Path(temp.name).unlink(missing_ok=True))
+        return temp.name
+
+    def test_clean_regular_series(self):
+        path = self.write_csv([
+            {"time": f"2026-01-01T00:0{i}:00+00:00", "open": 10, "high": 11, "low": 9, "close": 10.5, "spread": i}
+            for i in range(3)
+        ])
+        report = audit_csv(path, 1)
+        self.assertEqual(report["status"], "ok")
+        self.assertEqual(report["rows"], 3)
+        self.assertEqual(report["gaps_over_expected_interval"], 0)
+        self.assertEqual(report["spread_max"], 2)
+
+    def test_gap_is_reported(self):
+        path = self.write_csv([
+            {"time": "2026-01-01T00:00:00+00:00", "open": 10, "high": 11, "low": 9, "close": 10, "spread": 1},
+            {"time": "2026-01-01T00:10:00+00:00", "open": 10, "high": 11, "low": 9, "close": 10, "spread": 2},
+        ])
+        report = audit_csv(path, 5)
+        self.assertEqual(report["gaps_over_expected_interval"], 1)
+        self.assertEqual(report["estimated_missing_minutes"], 5)
+
+    def test_rejects_inconsistent_ohlc(self):
+        path = self.write_csv([
+            {"time": "2026-01-01T00:00:00+00:00", "open": 10, "high": 9, "low": 8, "close": 10, "spread": 1},
+        ])
+        with self.assertRaisesRegex(ValueError, "Inconsistent OHLC"):
+            audit_csv(path)
+
+    def test_rejects_bad_interval(self):
+        with self.assertRaises(ValueError):
+            audit_csv("unused.csv", 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
