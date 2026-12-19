@@ -62,6 +62,14 @@ class DataAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid spread"):
             audit_csv(path)
 
+    def test_even_count_spread_median_is_arithmetic_midpoint(self):
+        path = self.write_csv([
+            self.row("2026-01-01T00:00:00+00:00", 1),
+            self.row("2026-01-01T00:05:00+00:00", 2),
+        ])
+        report = audit_csv(path, 5)
+        self.assertEqual(report["spread_median"], 1.5)
+
 
 if __name__ == "__main__":
     unittest.main()
