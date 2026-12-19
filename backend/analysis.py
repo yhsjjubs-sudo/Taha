@@ -275,3 +275,71 @@ def combine_timeframes(analyses):
             "validated entry, or trading recommendation. No orders are placed."
         ),
     }
+
+
+def market_structure(rows, swing_window=3, lookback=100):
+    """Describe recent swing breaks and liquidity sweeps from closed candles."""
+    if not isinstance(rows, (list, tuple)) or len(rows) < max(60, swing_window * 2 + 5):
+        return {"status": "insufficient_data", "signal": "WAIT", "bos": "none", "sweep": "none"}
+    if not isinstance(swing_window, int) or isinstance(swing_window, bool) or swing_window < 1:
+        return {"status": "invalid_parameters", "signal": "WAIT", "bos": "none", "sweep": "none"}
+    if not _valid_ohlc(rows):
+        return {"status": "invalid_data", "signal": "WAIT", "bos": "none", "sweep": "none"}
+
+    normalized = [
+        {**row, "open": float(row["open"]), "high": float(row["high"]),
+         "low": float(row["low"]), "close": float(row["close"])}
+        for row in rows
+    ]
+    # MT5's newest candle may still be forming. Use only fully closed bars.
+    closed = normalized[:-1]
+    closed = closed[-max(lookback, swing_window * 2 + 5):]
+    if len(closed) < swing_window * 2 + 5:
+        return {"status": "insufficient_data", "signal": "WAIT", "bos": "none", "sweep": "none"}
+
+    highs, lows = [], []
+    for index in range(swing_window, len(closed) - swing_window):
+        window = closed[index - swing_window:index + swing_window + 1]
+        high = closed[index]["high"]
+        low = closed[index]["low"]
+        if high == max(item["high"] for item in window) and sum(item["high"] == high for item in window) == 1:
+            highs.append((index, high))
+        if low == min(item["low"] for item in window) and sum(item["low"] == low for item in window) == 1:
+            lows.append((index, low))
+
+    last = closed[-1]
+    # Swing levels must predate the most recent closed candle.
+    prior_highs = [(idx, value) for idx, value in highs if idx < len(closed) - 1]
+    prior_lows = [(idx, value) for idx, value in lows if idx < len(closed) - 1]
+    recent_high = prior_highs[-1] if prior_highs else None
+    recent_low = prior_lows[-1] if prior_lows else None
+
+    bos = "none"
+    sweep = "none"
+    if recent_high and last["close"] > recent_high[1]:
+        bos = "bullish"
+    elif recent_low and last["close"] < recent_low[1]:
+        bos = "bearish"
+
+    if recent_high and last["high"] > recent_high[1] and last["close"] < recent_high[1]:
+        sweep = "buy_side"
+    elif recent_low and last["low"] < recent_low[1] and last["close"] > recent_low[1]:
+        sweep = "sell_side"
+
+    signal = "WAIT"
+    if bos == "bullish" and sweep != "buy_side":
+        signal = "BUY_BIAS"
+    elif bos == "bearish" and sweep != "sell_side":
+        signal = "SELL_BIAS"
+
+    return {
+        "status": "ok",
+        "signal": signal,
+        "bos": bos,
+        "liquidity_sweep": sweep,
+        "swing_high": recent_high[1] if recent_high else None,
+        "swing_low": recent_low[1] if recent_low else None,
+        "closed_candle_time": last.get("time"),
+        "method": "swing-window structure heuristic; descriptive, not validated",
+        "disclaimer": "BOS and liquidity sweep labels are heuristic market descriptions, not validated signals or probabilities. No orders are placed.",
+    }
