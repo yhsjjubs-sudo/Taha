@@ -75,7 +75,7 @@ class DataAuditTests(unittest.TestCase):
             check=True,
         )
         self.assertIn('"rows": 1', result.stdout)
-        self.assertTrue(output.read_text(encoding="utf-8").endswith("\\n"))
+        self.assertTrue(output.read_text(encoding="utf-8").endswith("\n"))
         self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["rows"], 1)
         self.addCleanup(lambda: output.unlink(missing_ok=True))
 
