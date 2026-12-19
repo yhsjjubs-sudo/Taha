@@ -24,12 +24,15 @@
 
   function isValidCandle(c) {
     if (!c || typeof c !== 'object') return false;
-    const values = ['open', 'high', 'low', 'close'].map(key => Number(c[key]));
+    const rawValues = ['open', 'high', 'low', 'close'].map(key => c[key]);
+    if (rawValues.some(value => value === null || value === undefined || (typeof value === 'string' && value.trim() === ''))) return false;
+    const values = rawValues.map(Number);
     if (!values.every(Number.isFinite)) return false;
     const [open, high, low, close] = values;
     return high >= Math.max(open, close) && low <= Math.min(open, close) && high >= low;
   }
   function safeNumber(value, digits = 2) {
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return '—';
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(digits) : '—';
   }
@@ -110,8 +113,10 @@
       $('dashboardUpdate').textContent = new Date().toISOString().replace('T', ' ').slice(0, 19);
       $('apiLatency').textContent = Math.round(performance.now() - requestStartedAt);
       $('ask').textContent = 'Ask: ' + safeNumber(latest.ask, 2);
-      const spread = Number(latest.ask) - Number(latest.bid);
-      $('spreadValue').textContent = Number.isFinite(spread) ? spread.toFixed(2) : '—';
+      const askNumber = latest.ask === null || latest.ask === undefined || latest.ask === '' ? NaN : Number(latest.ask);
+      const bidNumber = latest.bid === null || latest.bid === undefined || latest.bid === '' ? NaN : Number(latest.bid);
+      const spread = askNumber - bidNumber;
+      $('spreadValue').textContent = Number.isFinite(askNumber) && Number.isFinite(bidNumber) && Number.isFinite(spread) ? spread.toFixed(2) : '—';
       $('tfValue').textContent = timeframe;
       const receivedCandles = Array.isArray(candleData.candles) ? candleData.candles : [];
       candles = receivedCandles.filter(isValidCandle);
