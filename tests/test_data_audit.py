@@ -1,4 +1,7 @@
 import csv
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +64,20 @@ class DataAuditTests(unittest.TestCase):
         path = self.write_csv([self.row("2026-01-01T00:00:00+00:00", -0.5)])
         with self.assertRaisesRegex(ValueError, "Invalid spread"):
             audit_csv(path)
+
+    def test_cli_writes_valid_json_with_trailing_newline(self):
+        path = self.write_csv([self.row("2026-01-01T00:00:00+00:00")])
+        output = Path(path).with_suffix(".json")
+        result = subprocess.run(
+            [sys.executable, "tools/arvan_data_audit.py", path, "--output", str(output)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn('"rows": 1', result.stdout)
+        self.assertTrue(output.read_text(encoding="utf-8").endswith("\\n"))
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["rows"], 1)
+        self.addCleanup(lambda: output.unlink(missing_ok=True))
 
     def test_even_count_spread_median_is_arithmetic_midpoint(self):
         path = self.write_csv([
