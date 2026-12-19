@@ -42,6 +42,8 @@
   }
   function showOffline(reason) {
     $('apiLatency').textContent = '—';
+    $('bridgeHealth').textContent = 'نامشخص';
+    $('healthWarnings').textContent = '—';
     $('dashboardUpdate').textContent = 'ناموفق · ' + new Date().toISOString().replace('T', ' ').slice(0, 19);
     $('connection').textContent = 'قطع';
     $('connection').style.color = 'var(--red)';
@@ -84,6 +86,17 @@
         getJson('/multi-analysis?symbol=XAUUSD&count=300')
       ]);
       if (!health.connected) throw new Error('ترمینال MT5 وصل نیست');
+      const diagnostic = health.diagnostics || {};
+      $('bridgeHealth').textContent = diagnostic.status === 'healthy' ? 'سالم' : 'نیازمند بررسی';
+      $('bridgeHealth').style.color = diagnostic.status === 'healthy' ? 'var(--green)' : 'var(--red)';
+      const warningMap = {
+        'MT5 terminal is not connected': 'ترمینال MT5 قطع است',
+        'No logged-in MT5 account detected': 'حساب MT5 وارد نشده',
+        'Tick age is unavailable': 'سن قیمت در دسترس نیست'
+      };
+      const warnings = Array.isArray(diagnostic.warnings) ? diagnostic.warnings.map(item => warningMap[item] || item) : [];
+      $('healthWarnings').textContent = warnings.length ? warnings.join('؛ ') : 'بدون هشدار';
+      $('healthWarnings').style.color = warnings.length ? 'var(--red)' : 'var(--green)';
       $('connection').textContent = 'وصل';
       $('connection').style.color = 'var(--green)';
       const freshness = latest.tick_freshness || 'unknown';
