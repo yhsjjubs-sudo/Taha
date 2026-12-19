@@ -5,7 +5,7 @@
   if (!host) return;
   let timeframe = 'M5';
   let apiBase = (localStorage.getItem('arvanApiBase') || '').replace(/\/$/, '');
-  let apiKey = localStorage.getItem('arvanApiKey') || '';
+  let apiKey = sessionStorage.getItem('arvanApiKey') || '';
   let candles = [];
   let refreshInProgress = false;
 
@@ -189,8 +189,8 @@
     const enteredKey = prompt('کلید API (اگر روی سرور ARVAN_API_KEY تنظیم شده است وارد کنید؛ در غیر این صورت خالی بگذارید):', apiKey);
     if (enteredKey !== null) {
       apiKey = enteredKey.trim();
-      if (apiKey) localStorage.setItem('arvanApiKey', apiKey);
-      else localStorage.removeItem('arvanApiKey');
+      if (apiKey) sessionStorage.setItem('arvanApiKey', apiKey);
+      else sessionStorage.removeItem('arvanApiKey');
     }
     refresh();
   });
