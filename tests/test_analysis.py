@@ -1,5 +1,5 @@
 import unittest
-from backend.analysis import analyze, ema, rsi, atr, combine_timeframes, market_structure
+from backend.analysis import analyze, ema, rsi, atr, combine_timeframes, market_structure, confluence_score
 
 
 def sample_rows(n=100):
@@ -222,6 +222,42 @@ class MarketStructureTests(unittest.TestCase):
         rows[-1]["close"] = 1e9
         result = market_structure(rows)
         self.assertNotEqual(result.get("closed_candle_time"), rows[-1].get("time"))
+
+
+class ConfluenceScoreTests(unittest.TestCase):
+    def bullish_inputs(self, bos="bullish", sweep="none"):
+        return (
+            {"status": "ok", "signal": "BUY_BIAS", "alignment": "aligned_bullish"},
+            {"status": "ok", "bos": bos, "liquidity_sweep": sweep},
+        )
+
+    def test_aligned_bias_with_matching_bos_returns_buy_bias(self):
+        result = confluence_score(*self.bullish_inputs())
+        self.assertEqual(result["signal"], "BUY_BIAS")
+        self.assertEqual(result["score"], 3)
+
+    def test_opposed_bos_forces_wait(self):
+        result = confluence_score(*self.bullish_inputs(bos="bearish"))
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["score"], 0)
+
+    def test_opposed_sweep_forces_wait(self):
+        result = confluence_score(*self.bullish_inputs(sweep="buy_side"))
+        self.assertEqual(result["signal"], "WAIT")
+
+    def test_unaligned_timeframes_force_wait(self):
+        multi, structure = self.bullish_inputs()
+        multi["alignment"] = "conflict"
+        result = confluence_score(multi, structure)
+        self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["score"], 0)
+
+    def test_invalid_structure_fields_force_wait(self):
+        multi, structure = self.bullish_inputs()
+        structure["bos"] = "garbage"
+        result = confluence_score(multi, structure)
+        self.assertEqual(result["status"], "invalid_data")
+        self.assertEqual(result["signal"], "WAIT")
 
 
 if __name__ == "__main__":
