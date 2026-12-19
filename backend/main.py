@@ -10,7 +10,7 @@ import MetaTrader5 as mt5
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from backend.analysis import analyze, combine_timeframes, market_structure
+from backend.analysis import analyze, combine_timeframes, market_structure, confluence_score
 from backend.diagnostics import freshness_label
 
 app = FastAPI(title="ARVAN AI MT5 Bridge", version="0.1.3")
@@ -229,6 +229,41 @@ def structure(
         "low": float(row["low"]), "close": float(row["close"]),
     } for row in rates]
     return {"symbol": symbol, "timeframe": timeframe, **market_structure(rows), **response_meta()}
+
+
+@app.get("/confluence")
+@terminal_session
+def confluence(
+    symbol: str = Query("XAUUSD", min_length=1, max_length=32),
+    count: int = Query(300, ge=60, le=2000),
+):
+    """Combine M5/M15/H1 alignment with M5 structure; research-only score."""
+    if not mt5.symbol_select(symbol, True):
+        raise HTTPException(status_code=404, detail=f"Symbol unavailable: {symbol}")
+    analyses = {}
+    candle_rows = {}
+    for timeframe in ("M5", "M15", "H1"):
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, count)
+        if rates is None or len(rates) < 60:
+            raise HTTPException(status_code=503, detail=f"Insufficient {timeframe} data for confluence")
+        rows = [{
+            "time": datetime.fromtimestamp(int(row["time"]), tz=timezone.utc).isoformat(),
+            "open": float(row["open"]), "high": float(row["high"]),
+            "low": float(row["low"]), "close": float(row["close"]),
+        } for row in rates]
+        candle_rows[timeframe] = rows
+        analyses[timeframe] = {"timeframe": timeframe, **analyze(rows)}
+    combined = combine_timeframes(analyses)
+    structure_result = market_structure(candle_rows["M5"])
+    result = confluence_score(combined, structure_result)
+    return {
+        "symbol": symbol,
+        "timeframes": {key: value["signal"] for key, value in analyses.items()},
+        "combined": combined,
+        "structure": structure_result,
+        "confluence": result,
+        **response_meta(),
+    }
 
 
 @app.get("/latest")
