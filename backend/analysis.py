@@ -343,3 +343,42 @@ def market_structure(rows, swing_window=3, lookback=100):
         "method": "swing-window structure heuristic; descriptive, not validated",
         "disclaimer": "BOS and liquidity sweep labels are heuristic market descriptions, not validated signals or probabilities. No orders are placed.",
     }
+
+
+def confluence_score(multi_analysis, structure_analysis):
+    """Conservative confluence tally; descriptive only, never a probability."""
+    if not isinstance(multi_analysis, dict) or multi_analysis.get("status") != "ok":
+        return {"status": "incomplete_data", "signal": "WAIT", "score": 0, "reason": "Multi-timeframe analysis unavailable."}
+    if not isinstance(structure_analysis, dict) or structure_analysis.get("status") != "ok":
+        return {"status": "incomplete_data", "signal": "WAIT", "score": 0, "reason": "Market structure analysis unavailable."}
+    alignment = multi_analysis.get("alignment")
+    base_signal = multi_analysis.get("signal")
+    bos = structure_analysis.get("bos")
+    sweep = structure_analysis.get("liquidity_sweep")
+    if alignment not in {"aligned_bullish", "aligned_bearish"} or base_signal not in {"BUY_BIAS", "SELL_BIAS"}:
+        return {"status": "ok", "signal": "WAIT", "score": 0, "reason": "Timeframes are not fully aligned."}
+    if bos not in {"bullish", "bearish", "none"} or sweep not in {"buy_side", "sell_side", "none"}:
+        return {"status": "invalid_data", "signal": "WAIT", "score": 0, "reason": "Invalid structure fields."}
+    direction = 1 if base_signal == "BUY_BIAS" else -1
+    aligned_bos = (bos == "bullish" and direction == 1) or (bos == "bearish" and direction == -1)
+    opposed_bos = (bos == "bullish" and direction == -1) or (bos == "bearish" and direction == 1)
+    opposed_sweep = (sweep == "buy_side" and direction == 1) or (sweep == "sell_side" and direction == -1)
+    reasons = ["M5/M15/H1 aligned"]
+    score = 2
+    if aligned_bos:
+        score += 1
+        reasons.append("BOS agrees with the aligned bias")
+    if opposed_bos or opposed_sweep:
+        return {
+            "status": "ok", "signal": "WAIT", "score": 0,
+            "reason": "Structure conflicts with bias; conservative hold.",
+            "alignment": alignment, "bos": bos, "liquidity_sweep": sweep,
+            "reasons": reasons + ["Conflict filter activated"],
+            "disclaimer": "Descriptive heuristic score, not probability or validated trade advice. No orders placed.",
+        }
+    return {
+        "status": "ok", "signal": base_signal if score >= 3 else "WAIT", "score": score,
+        "alignment": alignment, "bos": bos, "liquidity_sweep": sweep,
+        "reasons": reasons, "reason": "Bias agreement with structure filter; research-only.",
+        "disclaimer": "Descriptive heuristic score, not probability or validated trade advice. No orders placed.",
+    }
