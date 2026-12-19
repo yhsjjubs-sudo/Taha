@@ -33,6 +33,18 @@ class ApiKeyMiddlewareTests(unittest.TestCase):
             response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
 
+    def test_cors_preflight_does_not_require_api_key(self):
+        with patch.dict(os.environ, {"ARVAN_API_KEY": "test-secret"}):
+            response = self.client.options(
+                "/",
+                headers={
+                    "Origin": "http://localhost:8000",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "http://localhost:8000")
+
 
 if __name__ == "__main__":
     unittest.main()
